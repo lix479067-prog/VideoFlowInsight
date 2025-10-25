@@ -6,6 +6,7 @@ import {
   banners,
   analytics,
   popupAds,
+  siteSettings,
   type User,
   type InsertUser,
   type Category,
@@ -18,6 +19,8 @@ import {
   type InsertAnalytics,
   type PopupAd,
   type InsertPopupAd,
+  type SiteSetting,
+  type InsertSiteSetting,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, sql, inArray } from "drizzle-orm";
@@ -64,6 +67,11 @@ export interface IStorage {
   deletePopupAd(id: string): Promise<void>;
   incrementPopupAdClicks(id: string): Promise<void>;
   togglePopupAdStatus(id: string, isActive: boolean): Promise<void>;
+
+  // Site Settings
+  getSiteSetting(key: string): Promise<SiteSetting | undefined>;
+  getAllSiteSettings(): Promise<SiteSetting[]>;
+  updateSiteSetting(key: string, value: string): Promise<SiteSetting>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -291,6 +299,38 @@ export class DatabaseStorage implements IStorage {
       .update(popupAds)
       .set({ isActive })
       .where(eq(popupAds.id, id));
+  }
+
+  // Site Settings
+  async getSiteSetting(key: string): Promise<SiteSetting | undefined> {
+    const [setting] = await db
+      .select()
+      .from(siteSettings)
+      .where(eq(siteSettings.key, key));
+    return setting || undefined;
+  }
+
+  async getAllSiteSettings(): Promise<SiteSetting[]> {
+    return await db.select().from(siteSettings);
+  }
+
+  async updateSiteSetting(key: string, value: string): Promise<SiteSetting> {
+    const existing = await this.getSiteSetting(key);
+    
+    if (existing) {
+      const [updated] = await db
+        .update(siteSettings)
+        .set({ value, updatedAt: new Date() })
+        .where(eq(siteSettings.key, key))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db
+        .insert(siteSettings)
+        .values({ key, value })
+        .returning();
+      return created;
+    }
   }
 }
 

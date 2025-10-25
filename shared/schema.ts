@@ -122,3 +122,19 @@ export const insertPopupAdSchema = createInsertSchema(popupAds).omit({
 
 export type InsertPopupAd = z.infer<typeof insertPopupAdSchema>;
 export type PopupAd = typeof popupAds.$inferSelect;
+
+// Site Settings table
+export const siteSettings = pgTable("site_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  key: varchar("key", { length: 100 }).notNull().unique(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertSiteSettingSchema = createInsertSchema(siteSettings).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type InsertSiteSetting = z.infer<typeof insertSiteSettingSchema>;
+export type SiteSetting = typeof siteSettings.$inferSelect;
