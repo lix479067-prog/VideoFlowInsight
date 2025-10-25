@@ -24,6 +24,7 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, sql, inArray } from "drizzle-orm";
+import { CacheService, CacheKeys } from "./cache";
 
 export interface IStorage {
   // Users
@@ -104,27 +105,52 @@ export class DatabaseStorage implements IStorage {
 
   // Categories
   async getCategories(): Promise<Category[]> {
-    return await db.select().from(categories).orderBy(categories.order);
+    const cacheKey = CacheKeys.allCategories();
+    const cached = CacheService.get<Category[]>(cacheKey);
+    if (cached) return cached;
+
+    const result = await db.select().from(categories).orderBy(categories.order);
+    CacheService.set(cacheKey, result);
+    return result;
   }
 
   async getMainCategories(): Promise<Category[]> {
-    return await db
+    const cacheKey = CacheKeys.mainCategories();
+    const cached = CacheService.get<Category[]>(cacheKey);
+    if (cached) return cached;
+
+    const result = await db
       .select()
       .from(categories)
       .where(sql`${categories.parentId} IS NULL`)
       .orderBy(categories.order);
+    CacheService.set(cacheKey, result);
+    return result;
   }
 
   async getSubCategories(parentId: string): Promise<Category[]> {
-    return await db
+    const cacheKey = CacheKeys.subCategories(parentId);
+    const cached = CacheService.get<Category[]>(cacheKey);
+    if (cached) return cached;
+
+    const result = await db
       .select()
       .from(categories)
       .where(eq(categories.parentId, parentId))
       .orderBy(categories.order);
+    CacheService.set(cacheKey, result);
+    return result;
   }
 
   async getCategory(id: string): Promise<Category | undefined> {
+    const cacheKey = CacheKeys.category(id);
+    const cached = CacheService.get<Category>(cacheKey);
+    if (cached) return cached;
+
     const [category] = await db.select().from(categories).where(eq(categories.id, id));
+    if (category) {
+      CacheService.set(cacheKey, category);
+    }
     return category || undefined;
   }
 
@@ -133,6 +159,10 @@ export class DatabaseStorage implements IStorage {
       .insert(categories)
       .values(insertCategory)
       .returning();
+    
+    // 清除分类相关缓存
+    CacheService.deletePattern('categories:*');
+    
     return category;
   }
 
@@ -146,6 +176,11 @@ export class DatabaseStorage implements IStorage {
       .set({ name: trimmedName })
       .where(eq(categories.id, id))
       .returning();
+    
+    // 清除分类相关缓存
+    CacheService.delete(CacheKeys.category(id));
+    CacheService.deletePattern('categories:*');
+    
     return updated;
   }
 
@@ -156,6 +191,9 @@ export class DatabaseStorage implements IStorage {
     // 如果选择删除视频，直接删除分类（cascade会删除所有关联视频）
     if (deleteVideos) {
       await db.delete(categories).where(eq(categories.id, id));
+      // 清除分类和视频相关缓存
+      CacheService.deletePattern('categories:*');
+      CacheService.deletePattern('videos:*');
       return;
     }
 
@@ -172,6 +210,10 @@ export class DatabaseStorage implements IStorage {
 
     // 重新分配完成后删除分类
     await db.delete(categories).where(eq(categories.id, id));
+    
+    // 清除分类和视频相关缓存（因为视频被重新分配了）
+    CacheService.deletePattern('categories:*');
+    CacheService.deletePattern('videos:*');
   }
 
   // 重新分配二级分类的视频到同一一级分类下的其他二级分类
@@ -269,6 +311,11 @@ export class DatabaseStorage implements IStorage {
 
   // Videos
   async getVideos(categoryId?: string): Promise<Video[]> {
+    const cacheKey = categoryId ? CacheKeys.videosByCategory(categoryId) : CacheKeys.allVideos();
+    const cached = CacheService.get<Video[]>(cacheKey);
+    if (cached) return cached;
+
+    let result: Video[];
     if (categoryId) {
       // Check if this is a main category (has children)
       const subCategories = await this.getSubCategories(categoryId);
@@ -276,25 +323,36 @@ export class DatabaseStorage implements IStorage {
       if (subCategories.length > 0) {
         // This is a main category, get videos from all sub-categories
         const subCategoryIds = subCategories.map(c => c.id);
-        return await db
+        result = await db
           .select()
           .from(videos)
           .where(inArray(videos.categoryId, subCategoryIds))
           .orderBy(desc(videos.createdAt));
       } else {
         // This is a sub-category, get videos directly
-        return await db
+        result = await db
           .select()
           .from(videos)
           .where(eq(videos.categoryId, categoryId))
           .orderBy(desc(videos.createdAt));
       }
+    } else {
+      result = await db.select().from(videos).orderBy(desc(videos.createdAt));
     }
-    return await db.select().from(videos).orderBy(desc(videos.createdAt));
+    
+    CacheService.set(cacheKey, result);
+    return result;
   }
 
   async getVideo(id: string): Promise<Video | undefined> {
+    const cacheKey = CacheKeys.video(id);
+    const cached = CacheService.get<Video>(cacheKey);
+    if (cached) return cached;
+
     const [video] = await db.select().from(videos).where(eq(videos.id, id));
+    if (video) {
+      CacheService.set(cacheKey, video);
+    }
     return video || undefined;
   }
 
@@ -303,6 +361,10 @@ export class DatabaseStorage implements IStorage {
       .insert(videos)
       .values(insertVideo)
       .returning();
+    
+    // 清除视频相关缓存
+    CacheService.deletePattern('videos:*');
+    
     return video;
   }
 
@@ -312,11 +374,20 @@ export class DatabaseStorage implements IStorage {
       .set(updateData)
       .where(eq(videos.id, id))
       .returning();
+    
+    // 清除视频相关缓存
+    CacheService.delete(CacheKeys.video(id));
+    CacheService.deletePattern('videos:*');
+    
     return video;
   }
 
   async deleteVideo(id: string): Promise<void> {
     await db.delete(videos).where(eq(videos.id, id));
+    
+    // 清除视频相关缓存
+    CacheService.delete(CacheKeys.video(id));
+    CacheService.deletePattern('videos:*');
   }
 
   async incrementVideoViews(id: string): Promise<void> {
@@ -326,20 +397,35 @@ export class DatabaseStorage implements IStorage {
         .update(videos)
         .set({ views: video.views + 1 })
         .where(eq(videos.id, id));
+      
+      // 仅清除该视频的缓存，不清除列表缓存（观看次数更新不需要刷新整个列表）
+      CacheService.delete(CacheKeys.video(id));
     }
   }
 
   // Banners
   async getBanners(): Promise<Banner[]> {
-    return await db.select().from(banners).orderBy(desc(banners.createdAt));
+    const cacheKey = CacheKeys.allBanners();
+    const cached = CacheService.get<Banner[]>(cacheKey);
+    if (cached) return cached;
+
+    const result = await db.select().from(banners).orderBy(desc(banners.createdAt));
+    CacheService.set(cacheKey, result);
+    return result;
   }
 
   async getActiveBanners(): Promise<Banner[]> {
-    return await db
+    const cacheKey = CacheKeys.activeBanners();
+    const cached = CacheService.get<Banner[]>(cacheKey);
+    if (cached) return cached;
+
+    const result = await db
       .select()
       .from(banners)
       .where(eq(banners.isActive, true))
       .orderBy(desc(banners.createdAt));
+    CacheService.set(cacheKey, result);
+    return result;
   }
 
   async createBanner(insertBanner: InsertBanner): Promise<Banner> {
@@ -347,11 +433,18 @@ export class DatabaseStorage implements IStorage {
       .insert(banners)
       .values(insertBanner)
       .returning();
+    
+    // 清除横幅相关缓存
+    CacheService.deletePattern('banners:*');
+    
     return banner;
   }
 
   async deleteBanner(id: string): Promise<void> {
     await db.delete(banners).where(eq(banners.id, id));
+    
+    // 清除横幅相关缓存
+    CacheService.deletePattern('banners:*');
   }
 
   async incrementBannerClicks(id: string): Promise<void> {
@@ -361,6 +454,7 @@ export class DatabaseStorage implements IStorage {
         .update(banners)
         .set({ clicks: banner.clicks + 1 })
         .where(eq(banners.id, id));
+      // 点击次数更新不清除缓存，以保持高性能
     }
   }
 
@@ -379,16 +473,28 @@ export class DatabaseStorage implements IStorage {
 
   // Popup Ads
   async getPopupAds(): Promise<PopupAd[]> {
-    return await db.select().from(popupAds).orderBy(popupAds.priority, desc(popupAds.createdAt));
+    const cacheKey = CacheKeys.allPopupAds();
+    const cached = CacheService.get<PopupAd[]>(cacheKey);
+    if (cached) return cached;
+
+    const result = await db.select().from(popupAds).orderBy(popupAds.priority, desc(popupAds.createdAt));
+    CacheService.set(cacheKey, result);
+    return result;
   }
 
   async getActivePopupAds(): Promise<PopupAd[]> {
-    return await db
+    const cacheKey = CacheKeys.activePopupAds();
+    const cached = CacheService.get<PopupAd[]>(cacheKey);
+    if (cached) return cached;
+
+    const result = await db
       .select()
       .from(popupAds)
       .where(eq(popupAds.isActive, true))
       .orderBy(popupAds.priority, desc(popupAds.createdAt))
       .limit(3);
+    CacheService.set(cacheKey, result);
+    return result;
   }
 
   async createPopupAd(insertPopupAd: InsertPopupAd): Promise<PopupAd> {
@@ -396,6 +502,10 @@ export class DatabaseStorage implements IStorage {
       .insert(popupAds)
       .values(insertPopupAd)
       .returning();
+    
+    // 清除弹窗广告相关缓存
+    CacheService.deletePattern('popup-ads:*');
+    
     return popupAd;
   }
 
@@ -405,11 +515,18 @@ export class DatabaseStorage implements IStorage {
       .set(updateData)
       .where(eq(popupAds.id, id))
       .returning();
+    
+    // 清除弹窗广告相关缓存
+    CacheService.deletePattern('popup-ads:*');
+    
     return popupAd;
   }
 
   async deletePopupAd(id: string): Promise<void> {
     await db.delete(popupAds).where(eq(popupAds.id, id));
+    
+    // 清除弹窗广告相关缓存
+    CacheService.deletePattern('popup-ads:*');
   }
 
   async incrementPopupAdClicks(id: string): Promise<void> {
@@ -419,6 +536,7 @@ export class DatabaseStorage implements IStorage {
         .update(popupAds)
         .set({ clicks: popupAd.clicks + 1 })
         .where(eq(popupAds.id, id));
+      // 点击次数更新不清除缓存，以保持高性能
     }
   }
 
@@ -427,38 +545,61 @@ export class DatabaseStorage implements IStorage {
       .update(popupAds)
       .set({ isActive })
       .where(eq(popupAds.id, id));
+    
+    // 清除弹窗广告相关缓存
+    CacheService.deletePattern('popup-ads:*');
   }
 
   // Site Settings
   async getSiteSetting(key: string): Promise<SiteSetting | undefined> {
+    const cacheKey = CacheKeys.siteSetting(key);
+    const cached = CacheService.get<SiteSetting>(cacheKey);
+    if (cached) return cached;
+
     const [setting] = await db
       .select()
       .from(siteSettings)
       .where(eq(siteSettings.key, key));
+    if (setting) {
+      CacheService.set(cacheKey, setting);
+    }
     return setting || undefined;
   }
 
   async getAllSiteSettings(): Promise<SiteSetting[]> {
-    return await db.select().from(siteSettings);
+    const cacheKey = CacheKeys.allSettings();
+    const cached = CacheService.get<SiteSetting[]>(cacheKey);
+    if (cached) return cached;
+
+    const result = await db.select().from(siteSettings);
+    CacheService.set(cacheKey, result);
+    return result;
   }
 
   async updateSiteSetting(key: string, value: string): Promise<SiteSetting> {
     const existing = await this.getSiteSetting(key);
     
+    let result: SiteSetting;
     if (existing) {
       const [updated] = await db
         .update(siteSettings)
         .set({ value, updatedAt: new Date() })
         .where(eq(siteSettings.key, key))
         .returning();
-      return updated;
+      result = updated;
     } else {
       const [created] = await db
         .insert(siteSettings)
         .values({ key, value })
         .returning();
-      return created;
+      result = created;
     }
+    
+    // 清除站点设置相关缓存
+    CacheService.delete(CacheKeys.siteSetting(key));
+    CacheService.deletePattern('settings:*');
+    
+    return result;
   }
 }
 
