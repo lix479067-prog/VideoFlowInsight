@@ -137,9 +137,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateCategory(id: string, name: string): Promise<Category> {
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      throw new Error('分类名称不能为空');
+    }
     const [updated] = await db
       .update(categories)
-      .set({ name })
+      .set({ name: trimmedName })
       .where(eq(categories.id, id))
       .returning();
     return updated;
@@ -186,37 +190,36 @@ export class DatabaseStorage implements IStorage {
       .from(categories)
       .where(sql`${categories.parentId} = ${parentId} AND ${categories.id} != ${subCategoryId}`);
 
-    if (siblingCategories.length === 0) {
-      // 如果没有其他二级分类，找到其他一级分类的第一个二级分类
+    let targetCategories: Category[] = [];
+
+    if (siblingCategories.length > 0) {
+      // 优先使用兄弟分类
+      targetCategories = siblingCategories;
+    } else {
+      // 如果没有兄弟分类，查找其他一级分类的所有二级分类
       const otherMainCategories = await db
         .select()
         .from(categories)
         .where(sql`${categories.parentId} IS NULL AND ${categories.id} != ${parentId}`);
 
-      if (otherMainCategories.length > 0) {
-        const firstOtherMain = otherMainCategories[0];
-        const otherSubCategories = await this.getSubCategories(firstOtherMain.id);
-        
-        if (otherSubCategories.length > 0) {
-          // 平均分配到其他一级分类的二级分类中
-          for (let i = 0; i < videosToRedistribute.length; i++) {
-            const targetCategory = otherSubCategories[i % otherSubCategories.length];
-            await db
-              .update(videos)
-              .set({ categoryId: targetCategory.id })
-              .where(eq(videos.id, videosToRedistribute[i].id));
-          }
-        }
+      for (const mainCat of otherMainCategories) {
+        const subs = await this.getSubCategories(mainCat.id);
+        targetCategories.push(...subs);
       }
-    } else {
-      // 平均分配到兄弟分类中
-      for (let i = 0; i < videosToRedistribute.length; i++) {
-        const targetCategory = siblingCategories[i % siblingCategories.length];
-        await db
-          .update(videos)
-          .set({ categoryId: targetCategory.id })
-          .where(eq(videos.id, videosToRedistribute[i].id));
-      }
+    }
+
+    // 如果找不到任何目标分类，抛出错误
+    if (targetCategories.length === 0) {
+      throw new Error('无法删除该分类：没有其他分类可以接收视频。请先创建其他分类或选择删除所有视频。');
+    }
+
+    // 平均分配到目标分类中
+    for (let i = 0; i < videosToRedistribute.length; i++) {
+      const targetCategory = targetCategories[i % targetCategories.length];
+      await db
+        .update(videos)
+        .set({ categoryId: targetCategory.id })
+        .where(eq(videos.id, videosToRedistribute[i].id));
     }
   }
 
@@ -242,8 +245,6 @@ export class DatabaseStorage implements IStorage {
       .from(categories)
       .where(sql`${categories.parentId} IS NULL AND ${categories.id} != ${mainCategoryId}`);
 
-    if (otherMainCategories.length === 0) return;
-
     // 收集所有其他一级分类的二级分类
     const targetSubCategories: Category[] = [];
     for (const mainCat of otherMainCategories) {
@@ -251,7 +252,10 @@ export class DatabaseStorage implements IStorage {
       targetSubCategories.push(...subs);
     }
 
-    if (targetSubCategories.length === 0) return;
+    // 如果找不到任何目标分类，抛出错误
+    if (targetSubCategories.length === 0) {
+      throw new Error('无法删除该分类：没有其他分类可以接收视频。请先创建其他分类或选择删除所有视频。');
+    }
 
     // 平均分配视频
     for (let i = 0; i < videosToRedistribute.length; i++) {

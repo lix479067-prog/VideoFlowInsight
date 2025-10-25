@@ -220,12 +220,24 @@ export default function AdminDashboardPage() {
       return await apiRequest('PUT', `/api/admin/categories/${id}`, { name });
     },
     onSuccess: () => {
+      // 刷新所有相关缓存
       queryClient.invalidateQueries({ queryKey: ['/api/categories'] });
       queryClient.invalidateQueries({ queryKey: ['/api/categories/main'] });
+      // 刷新所有子分类查询
+      mainCategories.forEach(cat => {
+        queryClient.invalidateQueries({ queryKey: ['/api/categories', cat.id, 'sub'] });
+      });
       toast({ title: '分类更新成功' });
       setEditCategoryDialogOpen(false);
       setEditingCategory(null);
       setEditCategoryName('');
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: '分类更新失败', 
+        description: error.message || '请检查分类名称',
+        variant: 'destructive' 
+      });
     },
   });
 
@@ -234,14 +246,26 @@ export default function AdminDashboardPage() {
       return await apiRequest('DELETE', `/api/admin/categories/${id}?deleteVideos=${deleteVideos}`, {});
     },
     onSuccess: () => {
+      // 刷新所有相关缓存
       queryClient.invalidateQueries({ queryKey: ['/api/categories'] });
       queryClient.invalidateQueries({ queryKey: ['/api/categories/main'] });
+      // 刷新所有子分类查询
+      mainCategories.forEach(cat => {
+        queryClient.invalidateQueries({ queryKey: ['/api/categories', cat.id, 'sub'] });
+      });
       queryClient.invalidateQueries({ queryKey: ['/api/admin/videos'] });
       queryClient.invalidateQueries({ queryKey: ['/api/videos'] });
       toast({ title: '分类删除成功' });
       setDeleteCategoryDialogOpen(false);
       setDeletingCategory(null);
       setDeleteVideosChoice('keep');
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: '分类删除失败', 
+        description: error.message || '无法删除该分类',
+        variant: 'destructive' 
+      });
     },
   });
 
