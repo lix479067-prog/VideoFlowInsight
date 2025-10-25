@@ -25,16 +25,8 @@ function Router() {
   return (
     <Switch>
       <Route path="/login" component={LoginPage} />
-      <Route path="/">
-        {() => (
-          <PrivateRoute component={HomePage} />
-        )}
-      </Route>
-      <Route path="/video/:id">
-        {() => (
-          <PrivateRoute component={VideoPage} />
-        )}
-      </Route>
+      <Route path="/" component={HomePage} />
+      <Route path="/video/:id" component={VideoPage} />
       <Route path="/admin">
         {() => (
           <PrivateRoute component={AdminPage} />

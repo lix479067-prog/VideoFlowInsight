@@ -1,0 +1,115 @@
+# Video Streaming Platform
+
+## Overview
+
+A full-stack video streaming platform built with React, Express, and PostgreSQL. The application provides a content-first video browsing experience with user authentication, admin management capabilities, and analytics tracking. Designed with a mobile-first approach, the platform draws inspiration from major streaming services to deliver efficient content discovery through thumbnail-focused layouts.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+
+**Framework & Tooling**
+- React with TypeScript for type safety
+- Vite as the build tool and development server
+- Wouter for lightweight client-side routing
+- TanStack Query (React Query) for server state management and caching
+
+**UI Component System**
+- Shadcn UI components built on Radix UI primitives
+- Tailwind CSS for styling with custom design tokens
+- Component configuration follows "new-york" style variant
+- Mobile-first responsive grid system (2-column mobile, 3-4 tablet, 5-6 desktop)
+
+**State Management Strategy**
+- Authentication state managed through React Context (AuthProvider)
+- Server state handled by TanStack Query with automatic caching and refetching
+- Form state managed by React Hook Form with Zod schema validation
+- Local storage used for JWT token persistence
+
+**Key Design Decisions**
+- Content-first approach prioritizing video thumbnails over metadata
+- Toast notifications for user feedback instead of modal alerts
+- Protected routes using a PrivateRoute wrapper component
+- Token-based authentication with Bearer tokens in request headers
+
+### Backend Architecture
+
+**Server Framework**
+- Express.js with TypeScript
+- RESTful API design pattern
+- Custom middleware for logging, analytics tracking, and authentication
+
+**Authentication & Authorization**
+- JWT (JSON Web Tokens) for stateless authentication
+- Bcrypt for password hashing
+- Role-based access control with isAdmin flag
+- Bearer token authentication in Authorization headers
+
+**API Structure**
+- `/api/auth/*` - Authentication endpoints (login, register)
+- `/api/videos/*` - Video CRUD operations and view tracking
+- `/api/categories/*` - Category management
+- `/api/banners/*` - Banner management and click tracking
+- `/api/analytics/*` - Analytics data retrieval
+
+**Middleware Pipeline**
+- Request logging with response time tracking
+- IP-based analytics tracking on all requests
+- JWT verification for protected endpoints
+- JSON body parsing with raw body capture for webhooks
+
+### Data Storage
+
+**Database**
+- PostgreSQL via Neon serverless with WebSocket connections
+- Drizzle ORM for type-safe database operations
+- Schema-first approach with automatic TypeScript type inference
+
+**Schema Design**
+- Users table with phone-based authentication and admin flags
+- Categories with ordering support for display priority
+- Videos with foreign key relationships to categories
+- Banners with active status and click tracking
+- Analytics table for IP-based usage tracking with timestamps
+
+**Data Access Layer**
+- Storage abstraction (IStorage interface) for clean separation
+- Repository pattern implementation in storage.ts
+- Drizzle queries with built-in SQL injection protection
+- Cascade deletion for maintaining referential integrity
+
+### External Dependencies
+
+**Database**
+- Neon Serverless PostgreSQL for cloud-hosted database
+- WebSocket support via ws library for Neon connections
+- Drizzle Kit for schema migrations and database push operations
+
+**UI Component Libraries**
+- Radix UI primitives for accessible, unstyled components
+- Lucide React for consistent iconography
+- CMDK for command palette functionality
+- Embla Carousel for carousel implementations
+
+**Form Handling**
+- React Hook Form for performant form state management
+- Zod for runtime schema validation
+- @hookform/resolvers for integrating Zod with React Hook Form
+
+**Development Tools**
+- Replit-specific plugins for dev banner and error overlay
+- TSX for running TypeScript files directly in development
+- ESBuild for production builds
+
+**Video Embedding**
+- Support for YouTube, Vimeo, and Bilibili embed URLs
+- Direct video URL support via iframe
+
+**Styling & Theming**
+- Inter and Roboto font families from Google Fonts
+- Custom CSS variables for light/dark theme support
+- Tailwind CSS with custom border radius and color configurations

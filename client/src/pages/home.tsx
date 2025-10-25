@@ -54,24 +54,38 @@ export default function HomePage() {
         <div className="flex h-14 items-center justify-between px-4">
           <h1 className="text-lg font-semibold">视频网站</h1>
           <div className="flex items-center gap-2">
-            {isAdmin && (
+            {user ? (
+              <>
+                {isAdmin && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setLocation('/admin')}
+                    data-testid="button-admin"
+                  >
+                    <Settings className="h-5 w-5" />
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={logout}
+                  data-testid="button-logout"
+                >
+                  <LogOut className="h-5 w-5" />
+                </Button>
+              </>
+            ) : (
               <Button
                 variant="ghost"
-                size="icon"
-                onClick={() => setLocation('/admin')}
-                data-testid="button-admin"
+                size="sm"
+                onClick={() => setLocation('/login')}
+                data-testid="button-login"
               >
-                <Settings className="h-5 w-5" />
+                <Shield className="h-4 w-4 mr-2" />
+                管理员登录
               </Button>
             )}
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={logout}
-              data-testid="button-logout"
-            >
-              <LogOut className="h-5 w-5" />
-            </Button>
           </div>
         </div>
       </header>

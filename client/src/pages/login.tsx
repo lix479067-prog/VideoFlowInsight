@@ -47,7 +47,9 @@ export default function LoginPage() {
     onSuccess: (response) => {
       login(response.user, response.token);
       toast({ title: '登录成功' });
-      setLocation('/');
+      setTimeout(() => {
+        setLocation('/');
+      }, 100);
     },
     onError: () => {
       toast({ title: '登录失败', description: '手机号或密码错误', variant: 'destructive' });
@@ -64,7 +66,9 @@ export default function LoginPage() {
     onSuccess: (response) => {
       login(response.user, response.token);
       toast({ title: '注册成功' });
-      setLocation('/');
+      setTimeout(() => {
+        setLocation('/');
+      }, 100);
     },
     onError: () => {
       toast({ title: '注册失败', description: '该手机号已被注册', variant: 'destructive' });
