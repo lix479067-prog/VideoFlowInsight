@@ -14,6 +14,7 @@ import {
   Image as ImageIcon,
   FolderOpen,
   Bell,
+  Settings,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -42,7 +43,7 @@ import { useAuth } from '@/lib/auth';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { insertVideoSchema, insertCategorySchema, insertBannerSchema, insertPopupAdSchema } from '@shared/schema';
-import type { Video, Category, Banner, Analytics, PopupAd } from '@shared/schema';
+import type { Video, Category, Banner, Analytics, PopupAd, SiteSetting } from '@shared/schema';
 
 const videoFormSchema = insertVideoSchema.extend({
   categoryId: z.string().min(1, '请选择分类'),
@@ -85,6 +86,13 @@ export default function AdminDashboardPage() {
   const { data: popupAds = [] } = useQuery<PopupAd[]>({
     queryKey: ['/api/admin/popup-ads'],
   });
+
+  const { data: siteSettings = [] } = useQuery<SiteSetting[]>({
+    queryKey: ['/api/settings'],
+  });
+
+  const siteTitleSetting = siteSettings.find(s => s.key === 'site_title');
+  const [siteTitle, setSiteTitle] = useState(siteTitleSetting?.value || '战神捶我捶我捶死我');
 
   const videoForm = useForm({
     resolver: zodResolver(videoFormSchema),
@@ -279,6 +287,24 @@ export default function AdminDashboardPage() {
     },
   });
 
+  const updateSiteSettingMutation = useMutation({
+    mutationFn: async (data: { key: string; value: string }) => {
+      return await apiRequest('PUT', '/api/admin/settings', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/settings'] });
+      toast({ title: '网站设置更新成功' });
+    },
+  });
+
+  const handleSaveSiteTitle = () => {
+    if (!siteTitle.trim()) {
+      toast({ title: '网站标题不能为空', variant: 'destructive' });
+      return;
+    }
+    updateSiteSettingMutation.mutate({ key: 'site_title', value: siteTitle });
+  };
+
   const handleEditVideo = (video: Video) => {
     setEditingVideo(video);
     
@@ -449,7 +475,7 @@ export default function AdminDashboardPage() {
 
         {/* Tabs */}
         <Tabs defaultValue="videos" className="w-full">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="videos" data-testid="tab-videos">
               <VideoIcon className="h-4 w-4 mr-2" />
               视频管理
@@ -469,6 +495,10 @@ export default function AdminDashboardPage() {
             <TabsTrigger value="analytics" data-testid="tab-analytics">
               <BarChart3 className="h-4 w-4 mr-2" />
               流量统计
+            </TabsTrigger>
+            <TabsTrigger value="settings" data-testid="tab-settings">
+              <Settings className="h-4 w-4 mr-2" />
+              网站设置
             </TabsTrigger>
           </TabsList>
 
@@ -1171,6 +1201,43 @@ export default function AdminDashboardPage() {
                 </Card>
               ))}
             </div>
+          </TabsContent>
+
+          {/* Settings Tab */}
+          <TabsContent value="settings" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>网站设置</CardTitle>
+                <CardDescription>管理网站基本设置</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">
+                    网站标题
+                    <span className="text-muted-foreground ml-2 text-xs">
+                      （建议7个字以内，自动适配移动端）
+                    </span>
+                  </label>
+                  <Input
+                    value={siteTitle}
+                    onChange={(e) => setSiteTitle(e.target.value)}
+                    placeholder="例如：战神捶我捶我捶死我"
+                    maxLength={20}
+                    data-testid="input-site-title"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    当前字数：{siteTitle.length}/20
+                  </p>
+                </div>
+                <Button 
+                  onClick={handleSaveSiteTitle}
+                  disabled={updateSiteSettingMutation.isPending}
+                  data-testid="button-save-settings"
+                >
+                  {updateSiteSettingMutation.isPending ? '保存中...' : '保存设置'}
+                </Button>
+              </CardContent>
+            </Card>
           </TabsContent>
 
           {/* Analytics Tab */}
