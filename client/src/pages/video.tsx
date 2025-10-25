@@ -12,6 +12,10 @@ export default function VideoPage() {
   const [, params] = useRoute('/video/:id');
   const [, setLocation] = useLocation();
   const videoId = params?.id;
+  
+  // 检查是否为嵌入模式（只显示播放器）
+  const searchParams = new URLSearchParams(window.location.search);
+  const isEmbedMode = searchParams.get('embed') === 'true';
 
   const { data: video, isLoading } = useQuery<Video>({
     queryKey: [`/api/video/${videoId}`],
@@ -44,6 +48,22 @@ export default function VideoPage() {
 
   const embedUrl = getVideoEmbedUrl(video.videoUrl);
 
+  // 嵌入模式：只显示视频播放器
+  if (isEmbedMode) {
+    return (
+      <div className="w-full h-screen bg-black">
+        <iframe
+          src={embedUrl}
+          className="w-full h-full border-0"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+          data-testid="video-player-embed"
+        />
+      </div>
+    );
+  }
+
+  // 正常模式：显示完整界面
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
