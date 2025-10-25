@@ -62,6 +62,12 @@ export default function AdminDashboardPage() {
   const [selectedMainCategoryId, setSelectedMainCategoryId] = useState<string>('');
   const [newSubcategoryName, setNewSubcategoryName] = useState<string>('');
   const [showNewSubcategoryInput, setShowNewSubcategoryInput] = useState(false);
+  const [editCategoryDialogOpen, setEditCategoryDialogOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [editCategoryName, setEditCategoryName] = useState('');
+  const [deleteCategoryDialogOpen, setDeleteCategoryDialogOpen] = useState(false);
+  const [deletingCategory, setDeletingCategory] = useState<Category | null>(null);
+  const [deleteVideosChoice, setDeleteVideosChoice] = useState<'delete' | 'keep'>('keep');
 
   const { data: videos = [] } = useQuery<Video[]>({
     queryKey: ['/api/admin/videos'],
@@ -209,13 +215,33 @@ export default function AdminDashboardPage() {
     },
   });
 
-  const deleteCategoryMutation = useMutation({
-    mutationFn: async (id: string) => {
-      return await apiRequest('DELETE', `/api/admin/categories/${id}`, {});
+  const updateCategoryMutation = useMutation({
+    mutationFn: async ({ id, name }: { id: string; name: string }) => {
+      return await apiRequest('PUT', `/api/admin/categories/${id}`, { name });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/categories'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/categories/main'] });
+      toast({ title: '分类更新成功' });
+      setEditCategoryDialogOpen(false);
+      setEditingCategory(null);
+      setEditCategoryName('');
+    },
+  });
+
+  const deleteCategoryMutation = useMutation({
+    mutationFn: async ({ id, deleteVideos }: { id: string; deleteVideos: boolean }) => {
+      return await apiRequest('DELETE', `/api/admin/categories/${id}?deleteVideos=${deleteVideos}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/categories'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/categories/main'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/videos'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/videos'] });
       toast({ title: '分类删除成功' });
+      setDeleteCategoryDialogOpen(false);
+      setDeletingCategory(null);
+      setDeleteVideosChoice('keep');
     },
   });
 
@@ -407,6 +433,32 @@ export default function AdminDashboardPage() {
     } else {
       createPopupAdMutation.mutate(data);
     }
+  };
+
+  const handleEditCategory = (category: Category) => {
+    setEditingCategory(category);
+    setEditCategoryName(category.name);
+    setEditCategoryDialogOpen(true);
+  };
+
+  const handleUpdateCategory = () => {
+    if (!editingCategory || !editCategoryName.trim()) {
+      toast({ title: '分类名称不能为空', variant: 'destructive' });
+      return;
+    }
+    updateCategoryMutation.mutate({ id: editingCategory.id, name: editCategoryName });
+  };
+
+  const handleDeleteCategoryClick = (category: Category) => {
+    setDeletingCategory(category);
+    setDeleteVideosChoice('keep');
+    setDeleteCategoryDialogOpen(true);
+  };
+
+  const handleConfirmDeleteCategory = () => {
+    if (!deletingCategory) return;
+    const deleteVideos = deleteVideosChoice === 'delete';
+    deleteCategoryMutation.mutate({ id: deletingCategory.id, deleteVideos });
   };
 
   // 获取当前选中一级分类下的二级分类
@@ -888,14 +940,24 @@ export default function AdminDashboardPage() {
                             标识: {mainCat.slug} | 排序: {mainCat.order}
                           </p>
                         </div>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => deleteCategoryMutation.mutate(mainCat.id)}
-                          data-testid={`button-delete-category-${mainCat.id}`}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        <div className="flex gap-2">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleEditCategory(mainCat)}
+                            data-testid={`button-edit-category-${mainCat.id}`}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDeleteCategoryClick(mainCat)}
+                            data-testid={`button-delete-category-${mainCat.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </div>
                     </div>
                     <div className="p-4">
@@ -917,14 +979,24 @@ export default function AdminDashboardPage() {
                                   标识: {subCat.slug} | 排序: {subCat.order}
                                 </p>
                               </div>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => deleteCategoryMutation.mutate(subCat.id)}
-                                data-testid={`button-delete-category-${subCat.id}`}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
+                              <div className="flex gap-2">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleEditCategory(subCat)}
+                                  data-testid={`button-edit-category-${subCat.id}`}
+                                >
+                                  <Edit className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleDeleteCategoryClick(subCat)}
+                                  data-testid={`button-delete-category-${subCat.id}`}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
                             </div>
                           ))}
                         </div>
@@ -1321,6 +1393,134 @@ export default function AdminDashboardPage() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* 编辑分类对话框 */}
+      <Dialog open={editCategoryDialogOpen} onOpenChange={setEditCategoryDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>编辑分类</DialogTitle>
+            <DialogDescription>
+              修改分类名称（{editingCategory?.parentId ? '二级分类' : '一级分类'}）
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium">分类名称</label>
+              <Input
+                value={editCategoryName}
+                onChange={(e) => setEditCategoryName(e.target.value)}
+                placeholder="输入新的分类名称"
+                data-testid="input-edit-category-name"
+              />
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => {
+                  setEditCategoryDialogOpen(false);
+                  setEditingCategory(null);
+                  setEditCategoryName('');
+                }}
+                data-testid="button-cancel-edit-category"
+              >
+                取消
+              </Button>
+              <Button
+                className="flex-1"
+                onClick={handleUpdateCategory}
+                disabled={updateCategoryMutation.isPending}
+                data-testid="button-confirm-edit-category"
+              >
+                {updateCategoryMutation.isPending ? '保存中...' : '保存'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 删除分类确认对话框 */}
+      <Dialog open={deleteCategoryDialogOpen} onOpenChange={setDeleteCategoryDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>删除分类确认</DialogTitle>
+            <DialogDescription>
+              您正在删除「{deletingCategory?.name}」分类
+              {deletingCategory && !deletingCategory.parentId && (
+                <span className="block mt-1 text-destructive font-medium">
+                  注意：这是一级分类，将影响其下所有子分类的视频
+                </span>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-3">
+              <p className="text-sm font-medium">请选择如何处理该分类下的视频：</p>
+              <div className="space-y-2">
+                <label className="flex items-start gap-3 p-3 rounded-md border cursor-pointer hover-elevate">
+                  <input
+                    type="radio"
+                    name="delete-videos"
+                    value="keep"
+                    checked={deleteVideosChoice === 'keep'}
+                    onChange={() => setDeleteVideosChoice('keep')}
+                    className="mt-1"
+                    data-testid="radio-keep-videos"
+                  />
+                  <div>
+                    <p className="font-medium text-sm">保留视频并重新分配</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {deletingCategory?.parentId
+                        ? '视频将平均分配到同一一级分类下的其他二级分类'
+                        : '视频将平均分配到其他一级分类的各个二级分类'}
+                    </p>
+                  </div>
+                </label>
+                <label className="flex items-start gap-3 p-3 rounded-md border cursor-pointer hover-elevate">
+                  <input
+                    type="radio"
+                    name="delete-videos"
+                    value="delete"
+                    checked={deleteVideosChoice === 'delete'}
+                    onChange={() => setDeleteVideosChoice('delete')}
+                    className="mt-1"
+                    data-testid="radio-delete-videos"
+                  />
+                  <div>
+                    <p className="font-medium text-sm text-destructive">删除所有视频</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      该分类下的所有视频将被永久删除，无法恢复
+                    </p>
+                  </div>
+                </label>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => {
+                  setDeleteCategoryDialogOpen(false);
+                  setDeletingCategory(null);
+                  setDeleteVideosChoice('keep');
+                }}
+                data-testid="button-cancel-delete-category"
+              >
+                取消
+              </Button>
+              <Button
+                variant="destructive"
+                className="flex-1"
+                onClick={handleConfirmDeleteCategory}
+                disabled={deleteCategoryMutation.isPending}
+                data-testid="button-confirm-delete-category"
+              >
+                {deleteCategoryMutation.isPending ? '删除中...' : '确认删除'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
