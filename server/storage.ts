@@ -20,7 +20,7 @@ import {
   type InsertPopupAd,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, sql, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -30,6 +30,8 @@ export interface IStorage {
 
   // Categories
   getCategories(): Promise<Category[]>;
+  getMainCategories(): Promise<Category[]>;
+  getSubCategories(parentId: string): Promise<Category[]>;
   getCategory(id: string): Promise<Category | undefined>;
   createCategory(category: InsertCategory): Promise<Category>;
   deleteCategory(id: string): Promise<void>;
@@ -87,6 +89,22 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(categories).orderBy(categories.order);
   }
 
+  async getMainCategories(): Promise<Category[]> {
+    return await db
+      .select()
+      .from(categories)
+      .where(sql`${categories.parentId} IS NULL`)
+      .orderBy(categories.order);
+  }
+
+  async getSubCategories(parentId: string): Promise<Category[]> {
+    return await db
+      .select()
+      .from(categories)
+      .where(eq(categories.parentId, parentId))
+      .orderBy(categories.order);
+  }
+
   async getCategory(id: string): Promise<Category | undefined> {
     const [category] = await db.select().from(categories).where(eq(categories.id, id));
     return category || undefined;
@@ -107,11 +125,25 @@ export class DatabaseStorage implements IStorage {
   // Videos
   async getVideos(categoryId?: string): Promise<Video[]> {
     if (categoryId) {
-      return await db
-        .select()
-        .from(videos)
-        .where(eq(videos.categoryId, categoryId))
-        .orderBy(desc(videos.createdAt));
+      // Check if this is a main category (has children)
+      const subCategories = await this.getSubCategories(categoryId);
+      
+      if (subCategories.length > 0) {
+        // This is a main category, get videos from all sub-categories
+        const subCategoryIds = subCategories.map(c => c.id);
+        return await db
+          .select()
+          .from(videos)
+          .where(inArray(videos.categoryId, subCategoryIds))
+          .orderBy(desc(videos.createdAt));
+      } else {
+        // This is a sub-category, get videos directly
+        return await db
+          .select()
+          .from(videos)
+          .where(eq(videos.categoryId, categoryId))
+          .orderBy(desc(videos.createdAt));
+      }
     }
     return await db.select().from(videos).orderBy(desc(videos.createdAt));
   }

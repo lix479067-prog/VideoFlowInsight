@@ -20,11 +20,12 @@ export const insertUserSchema = createInsertSchema(users).omit({
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
-// Categories table
+// Categories table (supports two-level hierarchy)
 export const categories = pgTable("categories", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull().unique(),
-  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull(),
+  parentId: varchar("parent_id"),
   order: integer("order").notNull().default(0),
 });
 

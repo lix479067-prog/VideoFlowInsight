@@ -142,11 +142,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ===== Public Routes =====
 
-  // Get categories
+  // Get all categories
   app.get("/api/categories", async (req: Request, res: Response) => {
     try {
       const categories = await storage.getCategories();
       res.json(categories);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get main categories (top-level)
+  app.get("/api/categories/main", async (req: Request, res: Response) => {
+    try {
+      const categories = await storage.getMainCategories();
+      res.json(categories);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get sub-categories for a main category
+  app.get("/api/categories/:parentId/sub", async (req: Request, res: Response) => {
+    try {
+      const subCategories = await storage.getSubCategories(req.params.parentId);
+      res.json(subCategories);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
