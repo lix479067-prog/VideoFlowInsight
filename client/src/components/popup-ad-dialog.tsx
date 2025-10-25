@@ -6,14 +6,12 @@ import { apiRequest } from '@/lib/queryClient';
 import type { PopupAd } from '@shared/schema';
 
 // localStorage 键名
-const POPUP_STATE_KEY = 'popup_ad_state';
+const POPUP_STATE_KEY = 'popup_ad_state_v2'; // 改个名字，避免旧逻辑干扰
 
 // 弹窗状态接口
 interface PopupState {
-  dismissedCycles: number[];  // 已关闭的周期ID列表
-  currentCycleId?: number;    // 当前显示的周期ID
-  closeTime?: number;         // 当前弹窗应该关闭的时间
-  adIndex?: number;           // 当前显示的广告索引
+  lastShownTime?: number;      // 上次显示的时间戳
+  configUpdateTime?: number;   // 配置更新时间（用于检测配置变化）
 }
 
 export default function PopupAdDialog() {
@@ -35,7 +33,7 @@ export default function PopupAdDialog() {
     } catch (error) {
       console.error('Failed to parse popup state:', error);
     }
-    return { dismissedCycles: [] };
+    return {};
   };
 
   // 保存状态到 localStorage
@@ -47,149 +45,141 @@ export default function PopupAdDialog() {
     }
   };
 
-  // 计算周期ID（基于时间和间隔）
-  const getCycleId = (timestamp: number, intervalMs: number): number => {
-    return Math.floor(timestamp / intervalMs);
-  };
-
   const popupAd = popupAds[currentAdIndex];
 
   useEffect(() => {
     if (!popupAds || popupAds.length === 0) return;
 
-    // 使用第一个广告的轮播间隔作为基准（所有广告共用）
-    const intervalMs = popupAds[0].intervalMinutes * 60 * 1000;
-    const displayDurationMs = popupAds[0].displayDurationMinutes * 60 * 1000;
+    // 使用第一个广告的配置作为基准（所有广告共用配置）
+    const firstAd = popupAds[0];
+    const intervalMs = firstAd.intervalMinutes * 60 * 1000;
+    const displayDurationMs = firstAd.displayDurationMinutes * 60 * 1000;
+    const configUpdateTime = new Date(firstAd.updatedAt).getTime();
 
-    // 从 localStorage 恢复状态
+    console.log('[弹窗广告] 初始化', {
+      intervalMinutes: firstAd.intervalMinutes,
+      displayDurationMinutes: firstAd.displayDurationMinutes,
+      configUpdateTime: new Date(configUpdateTime).toLocaleString(),
+      adsCount: popupAds.length,
+    });
+
+    // 获取状态
     const state = getPopupState();
 
-    // 检查是否有正在显示的弹窗需要恢复
-    const restorePopup = () => {
-      const now = Date.now();
-      
-      // 如果有保存的弹窗状态
-      if (state.currentCycleId !== undefined && state.closeTime && state.adIndex !== undefined) {
-        const currentCycleId = getCycleId(now, intervalMs);
-        
-        // 检查是否是同一个周期，且未被关闭，且时间未到期
-        if (
-          state.currentCycleId === currentCycleId &&
-          !state.dismissedCycles.includes(currentCycleId) &&
-          now < state.closeTime
-        ) {
-          // 恢复弹窗显示
-          setCurrentAdIndex(state.adIndex);
-          setShowPopup(true);
-          
-          // 设置剩余时间的自动关闭定时器
-          const remainingTime = state.closeTime - now;
-          setTimeout(() => {
-            dismissPopup();
-          }, remainingTime);
-          
-          return true;
-        }
-      }
-      return false;
-    };
-
-    // 尝试恢复弹窗，如果恢复成功就不需要继续检查新周期
-    const restored = restorePopup();
-
-    // 计算下一个弹窗时刻（全局整点时间）
-    const getNextPopupTime = () => {
-      const now = Date.now();
-      // 找到下一个整点时刻（基于intervalMinutes）
-      const remainder = now % intervalMs;
-      return now + (intervalMs - remainder);
-    };
-
-    // 关闭弹窗并记录（防止刷新后重复显示）
-    const dismissPopup = () => {
-      const now = Date.now();
-      const currentCycleId = getCycleId(now, intervalMs);
-      const state = getPopupState();
-      
-      // 添加到已关闭列表（去重）
-      const cyclesSet = new Set(state.dismissedCycles);
-      cyclesSet.add(currentCycleId);
-      const dismissedCycles = Array.from(cyclesSet);
-      
-      // 保留最近100个周期记录，防止 localStorage 过大
-      const recentDismissed = dismissedCycles.slice(-100);
-      
-      savePopupState({
-        dismissedCycles: recentDismissed,
-        currentCycleId: undefined,
-        closeTime: undefined,
-        adIndex: undefined,
-      });
-      
-      setShowPopup(false);
-    };
-
-    // 检查是否到达弹窗时刻
-    const checkPopupTime = () => {
-      if (restored || showPopup) return; // 如果已恢复或正在显示，不检查新周期
-      
-      const now = Date.now();
-      const currentCycleId = getCycleId(now, intervalMs);
-      const state = getPopupState();
-      
-      // 检查当前周期是否已被关闭
-      if (state.dismissedCycles.includes(currentCycleId)) {
-        console.log('[弹窗广告] 当前周期已显示过，跳过', { currentCycleId });
-        return; // 这个周期已经处理过了
-      }
-      
-      const nextTime = getNextPopupTime();
-      const timeUntilNext = nextTime - now;
-
-      console.log('[弹窗广告] 检查时间', {
-        now: new Date(now).toLocaleTimeString(),
-        intervalMinutes: intervalMs / 60000,
-        currentCycleId,
-        nextPopupTime: new Date(nextTime).toLocaleTimeString(),
-        timeUntilNext: Math.floor(timeUntilNext / 1000) + '秒',
-      });
-
-      // 如果距离下一次弹窗时间小于1分钟，说明即将到达，显示弹窗
-      if (timeUntilNext <= 60 * 1000) {
-        // 计算当前应该显示哪个广告（轮播）
-        const adIndex = currentCycleId % popupAds.length;
-        
-        console.log('[弹窗广告] 显示弹窗', { adIndex, cycleId: currentCycleId });
-        
-        setCurrentAdIndex(adIndex);
-        setShowPopup(true);
-        
-        // 保存当前弹窗状态到 localStorage
-        const closeTime = now + displayDurationMs;
-        savePopupState({
-          ...state,
-          currentCycleId,
-          closeTime,
-          adIndex,
-        });
-        
-        // 设置自动关闭定时器
-        setTimeout(() => {
-          dismissPopup();
-        }, displayDurationMs);
-      }
-    };
-
-    // 每分钟检查一次
-    const interval = setInterval(checkPopupTime, 60 * 1000);
+    // 检测配置是否变化（更新时间不同）
+    const isConfigChanged = state.configUpdateTime !== configUpdateTime;
     
-    // 立即检查一次
-    if (!restored) {
-      checkPopupTime();
+    if (isConfigChanged) {
+      console.log('[弹窗广告] 配置已更新，重置状态');
+      // 配置变化了，清除旧状态
+      savePopupState({
+        configUpdateTime,
+      });
     }
 
+    // 计算下一次弹窗时间
+    const calculateNextPopupTime = (): number => {
+      const now = Date.now();
+      const state = getPopupState();
+      
+      // 如果从未显示过，立即显示
+      if (!state.lastShownTime) {
+        console.log('[弹窗广告] 首次显示，立即弹出');
+        return now;
+      }
+
+      // 计算从上次显示到现在经过的时间
+      const timeSinceLastShow = now - state.lastShownTime;
+      
+      // 如果已经超过间隔时间，立即显示
+      if (timeSinceLastShow >= intervalMs) {
+        console.log('[弹窗广告] 已超过间隔时间，立即弹出', {
+          lastShownTime: new Date(state.lastShownTime).toLocaleString(),
+          timeSinceLastShow: Math.floor(timeSinceLastShow / 1000) + '秒',
+          intervalMs: Math.floor(intervalMs / 1000) + '秒',
+        });
+        return now;
+      }
+
+      // 计算还需要等待的时间
+      const nextTime = state.lastShownTime + intervalMs;
+      console.log('[弹窗广告] 等待下次弹出', {
+        lastShownTime: new Date(state.lastShownTime).toLocaleString(),
+        nextPopupTime: new Date(nextTime).toLocaleString(),
+        timeUntilNext: Math.floor((nextTime - now) / 1000) + '秒',
+      });
+      return nextTime;
+    };
+
+    // 显示弹窗
+    const showPopupAd = () => {
+      const now = Date.now();
+      
+      // 计算当前应该显示哪个广告（基于显示次数轮播）
+      const state = getPopupState();
+      const showCount = state.lastShownTime ? 
+        Math.floor((now - configUpdateTime) / intervalMs) : 0;
+      const adIndex = showCount % popupAds.length;
+      
+      console.log('[弹窗广告] 显示弹窗', {
+        adIndex,
+        adUrl: popupAds[adIndex]?.imageUrl,
+      });
+      
+      setCurrentAdIndex(adIndex);
+      setShowPopup(true);
+      
+      // 更新状态
+      savePopupState({
+        lastShownTime: now,
+        configUpdateTime,
+      });
+      
+      // 设置自动关闭定时器
+      setTimeout(() => {
+        console.log('[弹窗广告] 自动关闭');
+        setShowPopup(false);
+      }, displayDurationMs);
+    };
+
+    // 检查并显示弹窗
+    const checkAndShowPopup = () => {
+      const nextTime = calculateNextPopupTime();
+      const now = Date.now();
+      
+      if (nextTime <= now) {
+        // 立即显示
+        showPopupAd();
+      } else {
+        // 设置定时器在下次时间显示
+        const delay = nextTime - now;
+        console.log('[弹窗广告] 设置定时器', {
+          delay: Math.floor(delay / 1000) + '秒',
+        });
+        setTimeout(() => {
+          showPopupAd();
+        }, delay);
+      }
+    };
+
+    // 立即检查一次
+    checkAndShowPopup();
+
+    // 每分钟检查一次（防止定时器漂移）
+    const interval = setInterval(() => {
+      if (!showPopup) {
+        const nextTime = calculateNextPopupTime();
+        const now = Date.now();
+        
+        // 如果已经到时间了，显示弹窗
+        if (nextTime <= now) {
+          showPopupAd();
+        }
+      }
+    }, 60 * 1000);
+
     return () => clearInterval(interval);
-  }, [popupAds]);
+  }, [popupAds, showPopup]);
 
   const handleClick = async () => {
     if (!popupAd || !popupAds || popupAds.length === 0) return;
@@ -201,25 +191,8 @@ export default function PopupAdDialog() {
       // Open link in new tab
       window.open(popupAd.linkUrl, '_blank');
 
-      // 关闭弹窗并记录到已关闭列表
-      const now = Date.now();
-      const intervalMs = popupAds[0].intervalMinutes * 60 * 1000;
-      const currentCycleId = getCycleId(now, intervalMs);
-      const state = getPopupState();
-      
-      // 添加到已关闭列表
-      const cyclesSet = new Set(state.dismissedCycles);
-      cyclesSet.add(currentCycleId);
-      const dismissedCycles = Array.from(cyclesSet);
-      const recentDismissed = dismissedCycles.slice(-100);
-      
-      savePopupState({
-        dismissedCycles: recentDismissed,
-        currentCycleId: undefined,
-        closeTime: undefined,
-        adIndex: undefined,
-      });
-      
+      // 关闭弹窗
+      console.log('[弹窗广告] 用户点击广告，关闭弹窗');
       setShowPopup(false);
     } catch (error) {
       console.error('Failed to track popup ad click:', error);

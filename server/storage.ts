@@ -529,7 +529,10 @@ export class DatabaseStorage implements IStorage {
   async updatePopupAd(id: string, updateData: Partial<InsertPopupAd>): Promise<PopupAd> {
     const [popupAd] = await db
       .update(popupAds)
-      .set(updateData)
+      .set({
+        ...updateData,
+        updatedAt: new Date(), // 更新时自动设置更新时间
+      })
       .where(eq(popupAds.id, id))
       .returning();
     

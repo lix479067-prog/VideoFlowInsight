@@ -112,12 +112,14 @@ export const popupAds = pgTable("popup_ads", {
   clicks: integer("clicks").notNull().default(0),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
 export const insertPopupAdSchema = createInsertSchema(popupAds).omit({
   id: true,
   clicks: true,
   createdAt: true,
+  updatedAt: true,
 });
 
 export type InsertPopupAd = z.infer<typeof insertPopupAdSchema>;
