@@ -191,9 +191,10 @@ export class DatabaseStorage implements IStorage {
     // 如果选择删除视频，直接删除分类（cascade会删除所有关联视频）
     if (deleteVideos) {
       await db.delete(categories).where(eq(categories.id, id));
-      // 清除分类和视频相关缓存
+      // 清除分类和视频相关缓存（包括单个视频缓存）
       CacheService.deletePattern('categories:*');
       CacheService.deletePattern('videos:*');
+      CacheService.deletePattern('video:*');
       return;
     }
 
@@ -211,9 +212,10 @@ export class DatabaseStorage implements IStorage {
     // 重新分配完成后删除分类
     await db.delete(categories).where(eq(categories.id, id));
     
-    // 清除分类和视频相关缓存（因为视频被重新分配了）
+    // 清除分类和视频相关缓存（因为视频被重新分配了，包括单个视频缓存）
     CacheService.deletePattern('categories:*');
     CacheService.deletePattern('videos:*');
+    CacheService.deletePattern('video:*');
   }
 
   // 重新分配二级分类的视频到同一一级分类下的其他二级分类
@@ -362,7 +364,7 @@ export class DatabaseStorage implements IStorage {
       .values(insertVideo)
       .returning();
     
-    // 清除视频相关缓存
+    // 清除视频相关缓存（列表缓存）
     CacheService.deletePattern('videos:*');
     
     return video;
@@ -375,7 +377,7 @@ export class DatabaseStorage implements IStorage {
       .where(eq(videos.id, id))
       .returning();
     
-    // 清除视频相关缓存
+    // 清除视频相关缓存（包括单个视频和列表缓存）
     CacheService.delete(CacheKeys.video(id));
     CacheService.deletePattern('videos:*');
     
@@ -385,9 +387,10 @@ export class DatabaseStorage implements IStorage {
   async deleteVideo(id: string): Promise<void> {
     await db.delete(videos).where(eq(videos.id, id));
     
-    // 清除视频相关缓存
+    // 清除视频相关缓存（包括单个视频和列表缓存）
     CacheService.delete(CacheKeys.video(id));
     CacheService.deletePattern('videos:*');
+    CacheService.deletePattern('video:*');
   }
 
   async incrementVideoViews(id: string): Promise<void> {

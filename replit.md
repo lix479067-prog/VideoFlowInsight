@@ -69,6 +69,24 @@ Preferred communication style: Simple, everyday language.
 - JWT verification for protected endpoints
 - JSON body parsing with raw body capture for webhooks
 
+**Server-Side Caching Strategy**
+- **Three-tier caching system**:
+  - Browser cache (React Query): 24-hour local storage with `staleTime: Infinity`
+  - Server cache (node-cache): 3-hour in-memory cache for all read operations
+  - Database: PostgreSQL as the source of truth
+- **Cache invalidation**: Automatic cache clearing on all create/update/delete operations
+  - Category mutations: Clear `categories:*` and related `videos:*` caches
+  - Video mutations: Clear `videos:*` caches
+  - Banner mutations: Clear `banners:*` caches
+  - Popup ad mutations: Clear `popup-ads:*` caches
+  - Settings mutations: Clear `settings:*` caches
+- **Performance optimizations**:
+  - View/click counters only invalidate individual item caches, not list caches
+  - Pattern-based cache clearing using wildcards (e.g., `categories:*`)
+  - Zero-cost cache hits (no database queries for cached data)
+- **Deployment compatibility**: Optimized for Reserved VM single-instance deployments
+- **Cache service**: Centralized `CacheService` in `server/cache.ts` with typed cache keys
+
 ### Data Storage
 
 **Database**
@@ -120,6 +138,11 @@ Preferred communication style: Simple, everyday language.
 - React Hook Form for performant form state management
 - Zod for runtime schema validation
 - @hookform/resolvers for integrating Zod with React Hook Form
+
+**Caching & Performance**
+- node-cache for high-performance in-memory server-side caching
+- 3-hour TTL for all cached data with automatic expiration
+- Intelligent cache invalidation on data mutations
 
 **Development Tools**
 - Replit-specific plugins for dev banner and error overlay
