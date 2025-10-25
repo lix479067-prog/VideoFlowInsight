@@ -148,7 +148,7 @@ export default function HomePage() {
               size="sm"
               onClick={() => setSelectedSubCategory('all')}
               data-testid="subcategory-all"
-              className="shrink-0"
+              className="shrink-0 text-base font-semibold tracking-wide"
             >
               全部
             </Button>
@@ -159,7 +159,7 @@ export default function HomePage() {
                 size="sm"
                 onClick={() => setSelectedSubCategory(category.id)}
                 data-testid={`subcategory-${category.slug}`}
-                className="shrink-0"
+                className="shrink-0 text-base font-semibold tracking-wide"
               >
                 {category.name}
               </Button>
@@ -228,7 +228,7 @@ export default function HomePage() {
               data-testid={`nav-${category.slug}`}
             >
               <Play className="h-5 w-5" />
-              <span className="text-xs">
+              <span className="text-sm font-semibold tracking-wide">
                 {index === 0 ? `首页/${category.name}` : category.name}
               </span>
             </Button>
@@ -240,7 +240,7 @@ export default function HomePage() {
             data-testid="nav-profile"
           >
             <User className="h-5 w-5" />
-            <span className="text-xs">个人</span>
+            <span className="text-sm font-semibold tracking-wide">个人</span>
           </Button>
         </div>
       </nav>
