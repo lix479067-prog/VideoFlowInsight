@@ -34,6 +34,15 @@ export default function HomePage() {
 
   const siteTitle = siteTitleSetting?.value || '战神捶我捶我捶死我';
 
+  // 获取横幅轮播间隔设置
+  const { data: bannerIntervalSetting } = useQuery<SiteSetting>({
+    queryKey: ['/api/settings', 'banner_interval'],
+    staleTime: Infinity,
+    gcTime: 1000 * 60 * 60 * 24, // 24小时
+  });
+
+  const bannerInterval = parseInt(bannerIntervalSetting?.value || '10') * 1000; // 转换为毫秒，默认10秒
+
   // 获取主分类
   const { data: mainCategories = [] } = useQuery<Category[]>({
     queryKey: ['/api/categories/main'],
@@ -71,7 +80,27 @@ export default function HomePage() {
     queryKey: ['/api/banners/active'],
   });
 
-  const activeBanner = banners[0];
+  // 横幅轮播状态
+  const [currentBannerIndex, setCurrentBannerIndex] = useState(0);
+
+  // 横幅轮播逻辑
+  useEffect(() => {
+    if (banners.length <= 1) {
+      // 如果只有0个或1个横幅，不需要轮播
+      setCurrentBannerIndex(0);
+      return;
+    }
+
+    // 设置定时器，自动切换到下一个横幅
+    const timer = setInterval(() => {
+      setCurrentBannerIndex((prevIndex) => (prevIndex + 1) % banners.length);
+    }, bannerInterval);
+
+    // 清理定时器
+    return () => clearInterval(timer);
+  }, [banners.length, bannerInterval]);
+
+  const activeBanner = banners[currentBannerIndex];
 
   const bannerClickMutation = useMutation({
     mutationFn: async (bannerId: string) => {

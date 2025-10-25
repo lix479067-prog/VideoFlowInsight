@@ -92,14 +92,19 @@ export default function AdminDashboardPage() {
   });
 
   const siteTitleSetting = siteSettings.find(s => s.key === 'site_title');
+  const bannerIntervalSetting = siteSettings.find(s => s.key === 'banner_interval');
   const [siteTitle, setSiteTitle] = useState('战神捶我捶我捶死我');
+  const [bannerInterval, setBannerInterval] = useState('10');
 
   // 当设置加载完成后，更新state
   useEffect(() => {
     if (siteTitleSetting?.value) {
       setSiteTitle(siteTitleSetting.value);
     }
-  }, [siteTitleSetting]);
+    if (bannerIntervalSetting?.value) {
+      setBannerInterval(bannerIntervalSetting.value);
+    }
+  }, [siteTitleSetting, bannerIntervalSetting]);
 
   const videoForm = useForm({
     resolver: zodResolver(videoFormSchema),
@@ -310,6 +315,15 @@ export default function AdminDashboardPage() {
       return;
     }
     updateSiteSettingMutation.mutate({ key: 'site_title', value: siteTitle });
+  };
+
+  const handleSaveBannerInterval = () => {
+    const interval = parseInt(bannerInterval);
+    if (isNaN(interval) || interval < 1 || interval > 60) {
+      toast({ title: '轮播间隔必须在1-60秒之间', variant: 'destructive' });
+      return;
+    }
+    updateSiteSettingMutation.mutate({ key: 'banner_interval', value: bannerInterval });
   };
 
   const handleEditVideo = (video: Video) => {
@@ -1239,9 +1253,37 @@ export default function AdminDashboardPage() {
                 <Button 
                   onClick={handleSaveSiteTitle}
                   disabled={updateSiteSettingMutation.isPending}
-                  data-testid="button-save-settings"
+                  data-testid="button-save-site-title"
                 >
-                  {updateSiteSettingMutation.isPending ? '保存中...' : '保存设置'}
+                  {updateSiteSettingMutation.isPending ? '保存中...' : '保存标题'}
+                </Button>
+
+                <div className="border-t pt-6 space-y-2">
+                  <label className="text-sm font-medium">
+                    横幅轮播间隔（秒）
+                    <span className="text-muted-foreground ml-2 text-xs">
+                      （多个横幅会自动轮播，1-60秒）
+                    </span>
+                  </label>
+                  <Input
+                    type="number"
+                    min="1"
+                    max="60"
+                    value={bannerInterval}
+                    onChange={(e) => setBannerInterval(e.target.value)}
+                    placeholder="例如：10"
+                    data-testid="input-banner-interval"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    设置多个横幅在同一位置轮流显示的间隔时间
+                  </p>
+                </div>
+                <Button 
+                  onClick={handleSaveBannerInterval}
+                  disabled={updateSiteSettingMutation.isPending}
+                  data-testid="button-save-banner-interval"
+                >
+                  {updateSiteSettingMutation.isPending ? '保存中...' : '保存轮播间隔'}
                 </Button>
               </CardContent>
             </Card>
