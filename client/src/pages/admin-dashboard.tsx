@@ -58,6 +58,7 @@ export default function AdminDashboardPage() {
   const [bannerDialogOpen, setBannerDialogOpen] = useState(false);
   const [popupAdDialogOpen, setPopupAdDialogOpen] = useState(false);
   const [editingVideo, setEditingVideo] = useState<Video | null>(null);
+  const [editingBanner, setEditingBanner] = useState<Banner | null>(null);
   const [editingPopupAd, setEditingPopupAd] = useState<PopupAd | null>(null);
   const [selectedMainCategoryId, setSelectedMainCategoryId] = useState<string>('');
   const [newSubcategoryName, setNewSubcategoryName] = useState<string>('');
@@ -271,14 +272,18 @@ export default function AdminDashboardPage() {
 
   const createBannerMutation = useMutation({
     mutationFn: async (data: z.infer<typeof insertBannerSchema>) => {
+      if (editingBanner) {
+        return await apiRequest('PATCH', `/api/admin/banners/${editingBanner.id}`, data);
+      }
       return await apiRequest('POST', '/api/admin/banners', data);
     },
     onSuccess: () => {
       // 刷新管理端和用户端缓存
       queryClient.invalidateQueries({ queryKey: ['/api/admin/banners'] });
       queryClient.invalidateQueries({ queryKey: ['/api/banners'] });
-      toast({ title: '横幅添加成功' });
+      toast({ title: editingBanner ? '横幅修改成功' : '横幅添加成功' });
       setBannerDialogOpen(false);
+      setEditingBanner(null);
       bannerForm.reset();
     },
   });
@@ -374,6 +379,15 @@ export default function AdminDashboardPage() {
       return;
     }
     updateSiteSettingMutation.mutate({ key: 'banner_interval', value: bannerInterval });
+  };
+
+  const handleEditBanner = (banner: Banner) => {
+    setEditingBanner(banner);
+    bannerForm.reset({
+      imageUrl: banner.imageUrl,
+      linkUrl: banner.linkUrl || '',
+    });
+    setBannerDialogOpen(true);
   };
 
   const handleEditVideo = (video: Video) => {
@@ -1036,7 +1050,13 @@ export default function AdminDashboardPage() {
           <TabsContent value="banners" className="space-y-4">
             <div className="flex justify-between items-center">
               <h2 className="text-xl font-semibold">横幅列表</h2>
-              <Dialog open={bannerDialogOpen} onOpenChange={setBannerDialogOpen}>
+              <Dialog open={bannerDialogOpen} onOpenChange={(open) => {
+                setBannerDialogOpen(open);
+                if (!open) {
+                  setEditingBanner(null);
+                  bannerForm.reset();
+                }
+              }}>
                 <DialogTrigger asChild>
                   <Button data-testid="button-add-banner">
                     <Plus className="h-4 w-4 mr-2" />
@@ -1045,7 +1065,7 @@ export default function AdminDashboardPage() {
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>添加新横幅</DialogTitle>
+                    <DialogTitle>{editingBanner ? '编辑横幅' : '添加新横幅'}</DialogTitle>
                   </DialogHeader>
                   <Form {...bannerForm}>
                     <form onSubmit={bannerForm.handleSubmit((data) => createBannerMutation.mutate(data))} className="space-y-4">
@@ -1081,7 +1101,7 @@ export default function AdminDashboardPage() {
                         disabled={createBannerMutation.isPending}
                         data-testid="button-submit-banner"
                       >
-                        添加
+                        {editingBanner ? '保存' : '添加'}
                       </Button>
                     </form>
                   </Form>
@@ -1105,14 +1125,24 @@ export default function AdminDashboardPage() {
                           状态: {banner.isActive ? '激活' : '未激活'}
                         </p>
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => deleteBannerMutation.mutate(banner.id)}
-                        data-testid={`button-delete-banner-${banner.id}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <div className="flex gap-2">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleEditBanner(banner)}
+                          data-testid={`button-edit-banner-${banner.id}`}
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => deleteBannerMutation.mutate(banner.id)}
+                          data-testid={`button-delete-banner-${banner.id}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>

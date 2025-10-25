@@ -54,6 +54,7 @@ export interface IStorage {
   getBanners(): Promise<Banner[]>;
   getActiveBanners(): Promise<Banner[]>;
   createBanner(banner: InsertBanner): Promise<Banner>;
+  updateBanner(id: string, banner: InsertBanner): Promise<Banner>;
   deleteBanner(id: string): Promise<void>;
   incrementBannerClicks(id: string): Promise<void>;
 
@@ -435,6 +436,19 @@ export class DatabaseStorage implements IStorage {
     const [banner] = await db
       .insert(banners)
       .values(insertBanner)
+      .returning();
+    
+    // 清除横幅相关缓存
+    CacheService.deletePattern('banners:*');
+    
+    return banner;
+  }
+
+  async updateBanner(id: string, insertBanner: InsertBanner): Promise<Banner> {
+    const [banner] = await db
+      .update(banners)
+      .set(insertBanner)
+      .where(eq(banners.id, id))
       .returning();
     
     // 清除横幅相关缓存

@@ -332,6 +332,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.patch("/api/admin/banners/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const data = insertBannerSchema.parse(req.body);
+      const banner = await storage.updateBanner(req.params.id, data);
+      res.json(banner);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
   app.delete("/api/admin/banners/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
     try {
       await storage.deleteBanner(req.params.id);
