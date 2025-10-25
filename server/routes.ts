@@ -289,9 +289,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.put("/api/admin/categories/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { name } = req.body;
+      if (!name || typeof name !== 'string') {
+        return res.status(400).json({ error: "分类名称不能为空" });
+      }
+      const category = await storage.updateCategory(req.params.id, name);
+      res.json(category);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
   app.delete("/api/admin/categories/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
     try {
-      await storage.deleteCategory(req.params.id);
+      const deleteVideos = req.query.deleteVideos === 'true';
+      await storage.deleteCategory(req.params.id, deleteVideos);
       res.json({ success: true });
     } catch (error: any) {
       res.status(500).json({ error: error.message });

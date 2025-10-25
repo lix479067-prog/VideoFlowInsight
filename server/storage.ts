@@ -38,7 +38,8 @@ export interface IStorage {
   getSubCategories(parentId: string): Promise<Category[]>;
   getCategory(id: string): Promise<Category | undefined>;
   createCategory(category: InsertCategory): Promise<Category>;
-  deleteCategory(id: string): Promise<void>;
+  updateCategory(id: string, name: string): Promise<Category>;
+  deleteCategory(id: string, deleteVideos: boolean): Promise<void>;
 
   // Videos
   getVideos(categoryId?: string): Promise<Video[]>;
@@ -135,8 +136,131 @@ export class DatabaseStorage implements IStorage {
     return category;
   }
 
-  async deleteCategory(id: string): Promise<void> {
+  async updateCategory(id: string, name: string): Promise<Category> {
+    const [updated] = await db
+      .update(categories)
+      .set({ name })
+      .where(eq(categories.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteCategory(id: string, deleteVideos: boolean): Promise<void> {
+    const category = await this.getCategory(id);
+    if (!category) return;
+
+    // 如果选择删除视频，直接删除分类（cascade会删除所有关联视频）
+    if (deleteVideos) {
+      await db.delete(categories).where(eq(categories.id, id));
+      return;
+    }
+
+    // 如果选择不删除视频，需要重新分配视频
+    const isMainCategory = !category.parentId;
+
+    if (isMainCategory) {
+      // 删除一级分类 - 需要重新分配所有子分类的视频
+      await this.redistributeVideosFromMainCategory(id);
+    } else {
+      // 删除二级分类 - 需要重新分配该分类的视频
+      await this.redistributeVideosFromSubCategory(id, category.parentId!);
+    }
+
+    // 重新分配完成后删除分类
     await db.delete(categories).where(eq(categories.id, id));
+  }
+
+  // 重新分配二级分类的视频到同一一级分类下的其他二级分类
+  private async redistributeVideosFromSubCategory(subCategoryId: string, parentId: string): Promise<void> {
+    // 获取该二级分类下的所有视频
+    const videosToRedistribute = await db
+      .select()
+      .from(videos)
+      .where(eq(videos.categoryId, subCategoryId));
+
+    if (videosToRedistribute.length === 0) return;
+
+    // 获取同一级分类下的其他二级分类
+    const siblingCategories = await db
+      .select()
+      .from(categories)
+      .where(sql`${categories.parentId} = ${parentId} AND ${categories.id} != ${subCategoryId}`);
+
+    if (siblingCategories.length === 0) {
+      // 如果没有其他二级分类，找到其他一级分类的第一个二级分类
+      const otherMainCategories = await db
+        .select()
+        .from(categories)
+        .where(sql`${categories.parentId} IS NULL AND ${categories.id} != ${parentId}`);
+
+      if (otherMainCategories.length > 0) {
+        const firstOtherMain = otherMainCategories[0];
+        const otherSubCategories = await this.getSubCategories(firstOtherMain.id);
+        
+        if (otherSubCategories.length > 0) {
+          // 平均分配到其他一级分类的二级分类中
+          for (let i = 0; i < videosToRedistribute.length; i++) {
+            const targetCategory = otherSubCategories[i % otherSubCategories.length];
+            await db
+              .update(videos)
+              .set({ categoryId: targetCategory.id })
+              .where(eq(videos.id, videosToRedistribute[i].id));
+          }
+        }
+      }
+    } else {
+      // 平均分配到兄弟分类中
+      for (let i = 0; i < videosToRedistribute.length; i++) {
+        const targetCategory = siblingCategories[i % siblingCategories.length];
+        await db
+          .update(videos)
+          .set({ categoryId: targetCategory.id })
+          .where(eq(videos.id, videosToRedistribute[i].id));
+      }
+    }
+  }
+
+  // 重新分配一级分类下所有视频到其他一级分类
+  private async redistributeVideosFromMainCategory(mainCategoryId: string): Promise<void> {
+    // 获取该一级分类下的所有子分类
+    const subCategories = await this.getSubCategories(mainCategoryId);
+    const subCategoryIds = subCategories.map(c => c.id);
+
+    if (subCategoryIds.length === 0) return;
+
+    // 获取所有视频
+    const videosToRedistribute = await db
+      .select()
+      .from(videos)
+      .where(inArray(videos.categoryId, subCategoryIds));
+
+    if (videosToRedistribute.length === 0) return;
+
+    // 获取其他一级分类
+    const otherMainCategories = await db
+      .select()
+      .from(categories)
+      .where(sql`${categories.parentId} IS NULL AND ${categories.id} != ${mainCategoryId}`);
+
+    if (otherMainCategories.length === 0) return;
+
+    // 收集所有其他一级分类的二级分类
+    const targetSubCategories: Category[] = [];
+    for (const mainCat of otherMainCategories) {
+      const subs = await this.getSubCategories(mainCat.id);
+      targetSubCategories.push(...subs);
+    }
+
+    if (targetSubCategories.length === 0) return;
+
+    // 平均分配视频
+    for (let i = 0; i < videosToRedistribute.length; i++) {
+      const targetCategory = targetSubCategories[i % targetSubCategories.length];
+      await db
+        .update(videos)
+        .set({ categoryId: targetCategory.id })
+        .where(eq(videos.id, videosToRedistribute[i].id));
+    }
   }
 
   // Videos
