@@ -99,7 +99,7 @@ export default function HomePage() {
       {/* Header */}
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur">
         <div className="flex h-14 items-center justify-between px-4">
-          <h1 className="text-lg font-semibold">视频网站</h1>
+          <h1 className="text-lg font-semibold">战神操我操我操死我</h1>
           <div className="flex items-center gap-2">
             <ThemeToggle />
             {user ? (
