@@ -339,11 +339,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ===== Popup Ads Routes =====
   
-  // Get active popup ad (public)
+  // Get active popup ads (public) - returns up to 3 active ads
   app.get("/api/popup-ads/active", async (req: Request, res: Response) => {
     try {
-      const popupAd = await storage.getActivePopupAd();
-      res.json(popupAd || null);
+      const popupAds = await storage.getActivePopupAds();
+      res.json(popupAds);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
@@ -374,6 +374,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const data = insertPopupAdSchema.parse(req.body);
       const popupAd = await storage.createPopupAd(data);
+      res.json(popupAd);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  // Admin: Update popup ad
+  app.put("/api/admin/popup-ads/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const data = insertPopupAdSchema.partial().parse(req.body);
+      const popupAd = await storage.updatePopupAd(req.params.id, data);
       res.json(popupAd);
     } catch (error: any) {
       res.status(400).json({ error: error.message });

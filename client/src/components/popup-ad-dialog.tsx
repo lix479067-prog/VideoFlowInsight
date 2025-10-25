@@ -6,17 +6,21 @@ import type { PopupAd } from '@shared/schema';
 
 export default function PopupAdDialog() {
   const [showPopup, setShowPopup] = useState(false);
+  const [currentAdIndex, setCurrentAdIndex] = useState(0);
 
-  // Fetch active popup ad
-  const { data: popupAd } = useQuery<PopupAd | null>({
+  // Fetch active popup ads (up to 3)
+  const { data: popupAds = [] } = useQuery<PopupAd[]>({
     queryKey: ['/api/popup-ads/active'],
   });
 
-  useEffect(() => {
-    if (!popupAd) return;
+  const popupAd = popupAds[currentAdIndex];
 
-    const intervalMs = popupAd.intervalMinutes * 60 * 1000;
-    const displayDurationMs = popupAd.displayDurationMinutes * 60 * 1000;
+  useEffect(() => {
+    if (!popupAds || popupAds.length === 0) return;
+
+    // 使用第一个广告的轮播间隔作为基准（所有广告共用）
+    const intervalMs = popupAds[0].intervalMinutes * 60 * 1000;
+    const displayDurationMs = popupAds[0].displayDurationMinutes * 60 * 1000;
 
     // 计算下一个弹窗时刻（全局整点时间）
     const getNextPopupTime = () => {
@@ -34,6 +38,13 @@ export default function PopupAdDialog() {
 
       // 如果距离下一次弹窗时间小于1分钟，说明即将到达，显示弹窗
       if (timeUntilNext <= 60 * 1000 && !showPopup) {
+        // 计算当前应该显示哪个广告（轮播）
+        // 例如：3个广告，每10分钟轮播一次
+        // 0:00 → 广告0, 0:10 → 广告1, 0:20 → 广告2, 0:30 → 广告0...
+        const totalCycles = Math.floor(now / intervalMs);
+        const adIndex = totalCycles % popupAds.length;
+        
+        setCurrentAdIndex(adIndex);
         setShowPopup(true);
         
         // 设置自动关闭定时器
@@ -50,7 +61,7 @@ export default function PopupAdDialog() {
     checkPopupTime();
 
     return () => clearInterval(interval);
-  }, [popupAd, showPopup]);
+  }, [popupAds, showPopup]);
 
   const handleClick = async () => {
     if (!popupAd) return;

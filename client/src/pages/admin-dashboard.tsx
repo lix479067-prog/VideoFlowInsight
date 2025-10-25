@@ -57,6 +57,7 @@ export default function AdminDashboardPage() {
   const [bannerDialogOpen, setBannerDialogOpen] = useState(false);
   const [popupAdDialogOpen, setPopupAdDialogOpen] = useState(false);
   const [editingVideo, setEditingVideo] = useState<Video | null>(null);
+  const [editingPopupAd, setEditingPopupAd] = useState<PopupAd | null>(null);
   const [selectedMainCategoryId, setSelectedMainCategoryId] = useState<string>('');
   const [newSubcategoryName, setNewSubcategoryName] = useState<string>('');
   const [showNewSubcategoryInput, setShowNewSubcategoryInput] = useState(false);
@@ -119,6 +120,7 @@ export default function AdminDashboardPage() {
     resolver: zodResolver(insertPopupAdSchema.extend({
       intervalMinutes: z.number().min(1).max(60),
       displayDurationMinutes: z.number().min(1),
+      priority: z.number().min(0).max(100),
     }).refine(data => data.displayDurationMinutes <= data.intervalMinutes, {
       message: '停留时间不能超过轮询间隔',
       path: ['displayDurationMinutes'],
@@ -128,6 +130,7 @@ export default function AdminDashboardPage() {
       linkUrl: '',
       intervalMinutes: 10,
       displayDurationMinutes: 5,
+      priority: 0,
       isActive: true,
     },
   });
@@ -233,6 +236,22 @@ export default function AdminDashboardPage() {
       toast({ title: '弹窗广告添加成功' });
       setPopupAdDialogOpen(false);
       popupAdForm.reset();
+      setEditingPopupAd(null);
+    },
+  });
+
+  const updatePopupAdMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: z.infer<typeof insertPopupAdSchema> }) => {
+      return await apiRequest('PUT', `/api/admin/popup-ads/${id}`, data);
+    },
+    onSuccess: () => {
+      // 刷新管理端和用户端缓存
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/popup-ads'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/popup-ads'] });
+      toast({ title: '弹窗广告更新成功' });
+      setPopupAdDialogOpen(false);
+      popupAdForm.reset();
+      setEditingPopupAd(null);
     },
   });
 
@@ -319,6 +338,27 @@ export default function AdminDashboardPage() {
       } else {
         createVideoMutation.mutate(data);
       }
+    }
+  };
+
+  const handleEditPopupAd = (popupAd: PopupAd) => {
+    setEditingPopupAd(popupAd);
+    popupAdForm.reset({
+      imageUrl: popupAd.imageUrl,
+      linkUrl: popupAd.linkUrl,
+      intervalMinutes: popupAd.intervalMinutes,
+      displayDurationMinutes: popupAd.displayDurationMinutes,
+      priority: popupAd.priority,
+      isActive: popupAd.isActive,
+    });
+    setPopupAdDialogOpen(true);
+  };
+
+  const handlePopupAdSubmit = (data: z.infer<typeof insertPopupAdSchema>) => {
+    if (editingPopupAd) {
+      updatePopupAdMutation.mutate({ id: editingPopupAd.id, data });
+    } else {
+      createPopupAdMutation.mutate(data);
     }
   };
 
@@ -937,7 +977,13 @@ export default function AdminDashboardPage() {
           <TabsContent value="popupads" className="space-y-4">
             <div className="flex justify-between items-center">
               <h2 className="text-xl font-semibold">弹窗广告列表</h2>
-              <Dialog open={popupAdDialogOpen} onOpenChange={setPopupAdDialogOpen}>
+              <Dialog open={popupAdDialogOpen} onOpenChange={(open) => {
+                setPopupAdDialogOpen(open);
+                if (!open) {
+                  setEditingPopupAd(null);
+                  popupAdForm.reset();
+                }
+              }}>
                 <DialogTrigger asChild>
                   <Button data-testid="button-add-popupad">
                     <Plus className="h-4 w-4 mr-2" />
@@ -946,13 +992,13 @@ export default function AdminDashboardPage() {
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>添加新弹窗广告</DialogTitle>
+                    <DialogTitle>{editingPopupAd ? '编辑弹窗广告' : '添加新弹窗广告'}</DialogTitle>
                     <DialogDescription>
-                      设置弹窗间隔时间，所有在线用户将定时收到弹窗
+                      设置弹窗间隔时间，所有在线用户将定时收到弹窗（最多3个广告轮播）
                     </DialogDescription>
                   </DialogHeader>
                   <Form {...popupAdForm}>
-                    <form onSubmit={popupAdForm.handleSubmit((data) => createPopupAdMutation.mutate(data))} className="space-y-4">
+                    <form onSubmit={popupAdForm.handleSubmit(handlePopupAdSubmit)} className="space-y-4">
                       <FormField
                         control={popupAdForm.control}
                         name="imageUrl"
@@ -1026,13 +1072,37 @@ export default function AdminDashboardPage() {
                           </FormItem>
                         )}
                       />
+                      <FormField
+                        control={popupAdForm.control}
+                        name="priority"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>优先级（0-100）</FormLabel>
+                            <FormControl>
+                              <Input 
+                                type="number" 
+                                min="0"
+                                max="100"
+                                placeholder="0" 
+                                data-testid="input-popupad-priority" 
+                                {...field}
+                                onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                              />
+                            </FormControl>
+                            <FormDescription>
+                              数字越小优先级越高，影响多个广告的轮播顺序
+                            </FormDescription>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
                       <Button
                         type="submit"
                         className="w-full"
-                        disabled={createPopupAdMutation.isPending}
+                        disabled={createPopupAdMutation.isPending || updatePopupAdMutation.isPending}
                         data-testid="button-submit-popupad"
                       >
-                        添加
+                        {editingPopupAd ? '更新' : '添加'}
                       </Button>
                     </form>
                   </Form>
@@ -1050,8 +1120,8 @@ export default function AdminDashboardPage() {
                   />
                   <CardContent className="p-4">
                     <div className="space-y-3">
-                      <div className="flex justify-between items-center">
-                        <div>
+                      <div className="flex justify-between items-start gap-2">
+                        <div className="flex-1">
                           <p className="text-sm text-muted-foreground">点击量: {popupAd.clicks}</p>
                           <p className="text-sm text-muted-foreground">
                             状态: {popupAd.isActive ? '激活' : '未激活'}
@@ -1062,15 +1132,28 @@ export default function AdminDashboardPage() {
                           <p className="text-sm text-muted-foreground">
                             停留: {popupAd.displayDurationMinutes} 分钟
                           </p>
+                          <p className="text-sm text-muted-foreground">
+                            优先级: {popupAd.priority}
+                          </p>
                         </div>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => deletePopupAdMutation.mutate(popupAd.id)}
-                          data-testid={`button-delete-popupad-${popupAd.id}`}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        <div className="flex gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleEditPopupAd(popupAd)}
+                            data-testid={`button-edit-popupad-${popupAd.id}`}
+                          >
+                            编辑
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => deletePopupAdMutation.mutate(popupAd.id)}
+                            data-testid={`button-delete-popupad-${popupAd.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </div>
                       <Button
                         variant="outline"

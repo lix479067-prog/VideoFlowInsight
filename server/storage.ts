@@ -58,8 +58,9 @@ export interface IStorage {
 
   // Popup Ads
   getPopupAds(): Promise<PopupAd[]>;
-  getActivePopupAd(): Promise<PopupAd | undefined>;
+  getActivePopupAds(): Promise<PopupAd[]>;
   createPopupAd(popupAd: InsertPopupAd): Promise<PopupAd>;
+  updatePopupAd(id: string, popupAd: Partial<InsertPopupAd>): Promise<PopupAd>;
   deletePopupAd(id: string): Promise<void>;
   incrementPopupAdClicks(id: string): Promise<void>;
   togglePopupAdStatus(id: string, isActive: boolean): Promise<void>;
@@ -242,23 +243,31 @@ export class DatabaseStorage implements IStorage {
 
   // Popup Ads
   async getPopupAds(): Promise<PopupAd[]> {
-    return await db.select().from(popupAds).orderBy(desc(popupAds.createdAt));
+    return await db.select().from(popupAds).orderBy(popupAds.priority, desc(popupAds.createdAt));
   }
 
-  async getActivePopupAd(): Promise<PopupAd | undefined> {
-    const [popupAd] = await db
+  async getActivePopupAds(): Promise<PopupAd[]> {
+    return await db
       .select()
       .from(popupAds)
       .where(eq(popupAds.isActive, true))
-      .orderBy(desc(popupAds.createdAt))
-      .limit(1);
-    return popupAd || undefined;
+      .orderBy(popupAds.priority, desc(popupAds.createdAt))
+      .limit(3);
   }
 
   async createPopupAd(insertPopupAd: InsertPopupAd): Promise<PopupAd> {
     const [popupAd] = await db
       .insert(popupAds)
       .values(insertPopupAd)
+      .returning();
+    return popupAd;
+  }
+
+  async updatePopupAd(id: string, updateData: Partial<InsertPopupAd>): Promise<PopupAd> {
+    const [popupAd] = await db
+      .update(popupAds)
+      .set(updateData)
+      .where(eq(popupAds.id, id))
       .returning();
     return popupAd;
   }

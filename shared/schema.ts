@@ -108,6 +108,7 @@ export const popupAds = pgTable("popup_ads", {
   linkUrl: text("link_url").notNull(),
   intervalMinutes: integer("interval_minutes").notNull().default(10), // 弹窗轮询间隔（分钟）
   displayDurationMinutes: integer("display_duration_minutes").notNull().default(5), // 弹窗停留时间（分钟）
+  priority: integer("priority").notNull().default(0), // 优先级（用于排序，数字越小优先级越高）
   clicks: integer("clicks").notNull().default(0),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
