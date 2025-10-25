@@ -67,7 +67,10 @@ export const queryClient = new QueryClient({
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
       refetchOnWindowFocus: false,
-      staleTime: Infinity,
+      refetchOnMount: false, // 组件挂载时不重新获取
+      refetchOnReconnect: false, // 网络重连时不重新获取
+      staleTime: Infinity, // 数据永远新鲜，只在手动刷新时更新
+      gcTime: 1000 * 60 * 60 * 24, // 缓存保留24小时（之前默认5分钟）
       retry: false,
     },
     mutations: {
