@@ -70,11 +70,15 @@ Preferred communication style: Simple, everyday language.
 - Schema-first approach with automatic TypeScript type inference
 
 **Schema Design**
-- Users table with phone-based authentication and admin flags
+- Users table with username-based authentication and admin flags
 - Categories with ordering support for display priority
 - Videos with foreign key relationships to categories
 - Banners with active status and click tracking
 - Analytics table for IP-based usage tracking with timestamps
+
+**Admin Credentials**
+- Admin account must be created manually with username and password
+- Username field minimum 3 characters, unique constraint enforced
 
 **Data Access Layer**
 - Storage abstraction (IStorage interface) for clean separation
