@@ -220,7 +220,7 @@ export default function PopupAdDialog() {
     return () => clearInterval(interval);
   }, [popupAds, showPopup]);
 
-  const handleClick = async () => {
+  const handleClick = () => {
     if (!popupAd || !popupAds || popupAds.length === 0) return;
 
     try {
@@ -233,10 +233,7 @@ export default function PopupAdDialog() {
       const timeSinceConfig = now - configUpdateTime;
       const cycleId = Math.floor(timeSinceConfig / intervalMs);
 
-      // Track click
-      await apiRequest('POST', `/api/popup-ads/${popupAd.id}/click`, {});
-
-      // Open link in new tab
+      // 先打开链接（必须同步调用，否则移动浏览器会拦截）
       window.open(popupAd.linkUrl, '_blank');
 
       // 关闭弹窗并记录周期
@@ -255,8 +252,13 @@ export default function PopupAdDialog() {
       });
       
       setShowPopup(false);
+
+      // 异步发送点击统计（不影响跳转）
+      apiRequest('POST', `/api/popup-ads/${popupAd.id}/click`, {}).catch(error => {
+        console.error('Failed to track popup ad click:', error);
+      });
     } catch (error) {
-      console.error('Failed to track popup ad click:', error);
+      console.error('Failed to handle popup ad click:', error);
     }
   };
 
