@@ -13,6 +13,7 @@ import {
   Video as VideoIcon,
   Image as ImageIcon,
   FolderOpen,
+  Bell,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -39,8 +40,8 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/lib/auth';
 import { apiRequest, queryClient } from '@/lib/queryClient';
-import { insertVideoSchema, insertCategorySchema, insertBannerSchema } from '@shared/schema';
-import type { Video, Category, Banner, Analytics } from '@shared/schema';
+import { insertVideoSchema, insertCategorySchema, insertBannerSchema, insertPopupAdSchema } from '@shared/schema';
+import type { Video, Category, Banner, Analytics, PopupAd } from '@shared/schema';
 
 const videoFormSchema = insertVideoSchema.extend({
   categoryId: z.string().min(1, '请选择分类'),
@@ -53,6 +54,7 @@ export default function AdminDashboardPage() {
   const [videoDialogOpen, setVideoDialogOpen] = useState(false);
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
   const [bannerDialogOpen, setBannerDialogOpen] = useState(false);
+  const [popupAdDialogOpen, setPopupAdDialogOpen] = useState(false);
   const [editingVideo, setEditingVideo] = useState<Video | null>(null);
 
   const { data: videos = [] } = useQuery<Video[]>({
@@ -69,6 +71,10 @@ export default function AdminDashboardPage() {
 
   const { data: analytics = [] } = useQuery<Analytics[]>({
     queryKey: ['/api/admin/analytics'],
+  });
+
+  const { data: popupAds = [] } = useQuery<PopupAd[]>({
+    queryKey: ['/api/admin/popup-ads'],
   });
 
   const videoForm = useForm({
@@ -93,6 +99,15 @@ export default function AdminDashboardPage() {
 
   const bannerForm = useForm({
     resolver: zodResolver(insertBannerSchema),
+    defaultValues: {
+      imageUrl: '',
+      linkUrl: '',
+      isActive: true,
+    },
+  });
+
+  const popupAdForm = useForm({
+    resolver: zodResolver(insertPopupAdSchema),
     defaultValues: {
       imageUrl: '',
       linkUrl: '',
@@ -180,6 +195,38 @@ export default function AdminDashboardPage() {
     },
   });
 
+  const createPopupAdMutation = useMutation({
+    mutationFn: async (data: z.infer<typeof insertPopupAdSchema>) => {
+      return await apiRequest('POST', '/api/admin/popup-ads', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/popup-ads'] });
+      toast({ title: '弹窗广告添加成功' });
+      setPopupAdDialogOpen(false);
+      popupAdForm.reset();
+    },
+  });
+
+  const deletePopupAdMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest('DELETE', `/api/admin/popup-ads/${id}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/popup-ads'] });
+      toast({ title: '弹窗广告删除成功' });
+    },
+  });
+
+  const togglePopupAdMutation = useMutation({
+    mutationFn: async ({ id, isActive }: { id: string; isActive: boolean }) => {
+      return await apiRequest('PATCH', `/api/admin/popup-ads/${id}/toggle`, { isActive });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/admin/popup-ads'] });
+      toast({ title: '弹窗广告状态更新成功' });
+    },
+  });
+
   const handleEditVideo = (video: Video) => {
     setEditingVideo(video);
     videoForm.reset({
@@ -256,7 +303,7 @@ export default function AdminDashboardPage() {
 
         {/* Tabs */}
         <Tabs defaultValue="videos" className="w-full">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="videos" data-testid="tab-videos">
               <VideoIcon className="h-4 w-4 mr-2" />
               视频管理
@@ -264,6 +311,10 @@ export default function AdminDashboardPage() {
             <TabsTrigger value="categories" data-testid="tab-categories">
               <FolderOpen className="h-4 w-4 mr-2" />
               分类管理
+            </TabsTrigger>
+            <TabsTrigger value="popupads" data-testid="tab-popupads">
+              <Bell className="h-4 w-4 mr-2" />
+              弹窗管理
             </TabsTrigger>
             <TabsTrigger value="banners" data-testid="tab-banners">
               <ImageIcon className="h-4 w-4 mr-2" />
@@ -625,6 +676,110 @@ export default function AdminDashboardPage() {
                         data-testid={`button-delete-banner-${banner.id}`}
                       >
                         <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </TabsContent>
+
+          {/* Popup Ads Tab */}
+          <TabsContent value="popupads" className="space-y-4">
+            <div className="flex justify-between items-center">
+              <h2 className="text-xl font-semibold">弹窗广告列表</h2>
+              <Dialog open={popupAdDialogOpen} onOpenChange={setPopupAdDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button data-testid="button-add-popupad">
+                    <Plus className="h-4 w-4 mr-2" />
+                    添加弹窗广告
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>添加新弹窗广告</DialogTitle>
+                    <DialogDescription>
+                      用户浏览10分钟后将自动弹出该广告
+                    </DialogDescription>
+                  </DialogHeader>
+                  <Form {...popupAdForm}>
+                    <form onSubmit={popupAdForm.handleSubmit((data) => createPopupAdMutation.mutate(data))} className="space-y-4">
+                      <FormField
+                        control={popupAdForm.control}
+                        name="imageUrl"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>广告图片URL</FormLabel>
+                            <FormControl>
+                              <Input placeholder="https://..." data-testid="input-popupad-image" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={popupAdForm.control}
+                        name="linkUrl"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>跳转链接</FormLabel>
+                            <FormControl>
+                              <Input placeholder="https://..." data-testid="input-popupad-link" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <Button
+                        type="submit"
+                        className="w-full"
+                        disabled={createPopupAdMutation.isPending}
+                        data-testid="button-submit-popupad"
+                      >
+                        添加
+                      </Button>
+                    </form>
+                  </Form>
+                </DialogContent>
+              </Dialog>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {popupAds.map((popupAd) => (
+                <Card key={popupAd.id} className="overflow-hidden">
+                  <img
+                    src={popupAd.imageUrl}
+                    alt="Popup Ad"
+                    className="w-full aspect-[4/3] object-cover"
+                  />
+                  <CardContent className="p-4">
+                    <div className="space-y-3">
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <p className="text-sm text-muted-foreground">点击量: {popupAd.clicks}</p>
+                          <p className="text-sm text-muted-foreground">
+                            状态: {popupAd.isActive ? '激活' : '未激活'}
+                          </p>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => deletePopupAdMutation.mutate(popupAd.id)}
+                          data-testid={`button-delete-popupad-${popupAd.id}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      <Button
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => togglePopupAdMutation.mutate({ 
+                          id: popupAd.id, 
+                          isActive: !popupAd.isActive 
+                        })}
+                        data-testid={`button-toggle-popupad-${popupAd.id}`}
+                      >
+                        {popupAd.isActive ? '停用' : '启用'}
                       </Button>
                     </div>
                   </CardContent>
