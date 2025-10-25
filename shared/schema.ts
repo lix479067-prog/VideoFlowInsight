@@ -98,3 +98,22 @@ export const insertAnalyticsSchema = createInsertSchema(analytics).omit({
 
 export type InsertAnalytics = z.infer<typeof insertAnalyticsSchema>;
 export type Analytics = typeof analytics.$inferSelect;
+
+// Popup Ads table
+export const popupAds = pgTable("popup_ads", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  imageUrl: text("image_url").notNull(),
+  linkUrl: text("link_url").notNull(),
+  clicks: integer("clicks").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertPopupAdSchema = createInsertSchema(popupAds).omit({
+  id: true,
+  clicks: true,
+  createdAt: true,
+});
+
+export type InsertPopupAd = z.infer<typeof insertPopupAdSchema>;
+export type PopupAd = typeof popupAds.$inferSelect;

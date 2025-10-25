@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { insertUserSchema, insertVideoSchema, insertCategorySchema, insertBannerSchema } from "@shared/schema";
+import { insertUserSchema, insertVideoSchema, insertCategorySchema, insertBannerSchema, insertPopupAdSchema } from "@shared/schema";
 
 const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key-change-in-production";
 
@@ -309,6 +309,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const analytics = await storage.getAnalytics();
       res.json(analytics);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ===== Popup Ads Routes =====
+  
+  // Get active popup ad (public)
+  app.get("/api/popup-ads/active", async (req: Request, res: Response) => {
+    try {
+      const popupAd = await storage.getActivePopupAd();
+      res.json(popupAd || null);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Track popup ad click (public)
+  app.post("/api/popup-ads/:id/click", async (req: Request, res: Response) => {
+    try {
+      await storage.incrementPopupAdClicks(req.params.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Admin: Get all popup ads
+  app.get("/api/admin/popup-ads", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const popupAds = await storage.getPopupAds();
+      res.json(popupAds);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Admin: Create popup ad
+  app.post("/api/admin/popup-ads", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const data = insertPopupAdSchema.parse(req.body);
+      const popupAd = await storage.createPopupAd(data);
+      res.json(popupAd);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  // Admin: Toggle popup ad status
+  app.patch("/api/admin/popup-ads/:id/toggle", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { isActive } = req.body;
+      await storage.togglePopupAdStatus(req.params.id, isActive);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Admin: Delete popup ad
+  app.delete("/api/admin/popup-ads/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      await storage.deletePopupAd(req.params.id);
+      res.json({ success: true });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

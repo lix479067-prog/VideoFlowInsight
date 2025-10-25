@@ -5,6 +5,7 @@ import {
   videos,
   banners,
   analytics,
+  popupAds,
   type User,
   type InsertUser,
   type Category,
@@ -15,6 +16,8 @@ import {
   type InsertBanner,
   type Analytics,
   type InsertAnalytics,
+  type PopupAd,
+  type InsertPopupAd,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
@@ -49,6 +52,14 @@ export interface IStorage {
   // Analytics
   getAnalytics(): Promise<Analytics[]>;
   createAnalytics(analytics: InsertAnalytics): Promise<Analytics>;
+
+  // Popup Ads
+  getPopupAds(): Promise<PopupAd[]>;
+  getActivePopupAd(): Promise<PopupAd | undefined>;
+  createPopupAd(popupAd: InsertPopupAd): Promise<PopupAd>;
+  deletePopupAd(id: string): Promise<void>;
+  incrementPopupAdClicks(id: string): Promise<void>;
+  togglePopupAdStatus(id: string, isActive: boolean): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -187,6 +198,50 @@ export class DatabaseStorage implements IStorage {
       .values(insertAnalytics)
       .returning();
     return analytic;
+  }
+
+  // Popup Ads
+  async getPopupAds(): Promise<PopupAd[]> {
+    return await db.select().from(popupAds).orderBy(desc(popupAds.createdAt));
+  }
+
+  async getActivePopupAd(): Promise<PopupAd | undefined> {
+    const [popupAd] = await db
+      .select()
+      .from(popupAds)
+      .where(eq(popupAds.isActive, true))
+      .orderBy(desc(popupAds.createdAt))
+      .limit(1);
+    return popupAd || undefined;
+  }
+
+  async createPopupAd(insertPopupAd: InsertPopupAd): Promise<PopupAd> {
+    const [popupAd] = await db
+      .insert(popupAds)
+      .values(insertPopupAd)
+      .returning();
+    return popupAd;
+  }
+
+  async deletePopupAd(id: string): Promise<void> {
+    await db.delete(popupAds).where(eq(popupAds.id, id));
+  }
+
+  async incrementPopupAdClicks(id: string): Promise<void> {
+    const [popupAd] = await db.select().from(popupAds).where(eq(popupAds.id, id));
+    if (popupAd) {
+      await db
+        .update(popupAds)
+        .set({ clicks: popupAd.clicks + 1 })
+        .where(eq(popupAds.id, id));
+    }
+  }
+
+  async togglePopupAdStatus(id: string, isActive: boolean): Promise<void> {
+    await db
+      .update(popupAds)
+      .set({ isActive })
+      .where(eq(popupAds.id, id));
   }
 }
 
