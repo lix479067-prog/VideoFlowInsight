@@ -138,42 +138,41 @@ export default function HomePage() {
         </div>
       )}
 
-      <div className="mx-auto max-w-7xl px-4 pt-6 pb-4">
-
-        {/* Sub-Category Tabs - Scrollable on mobile */}
-        <div className="mb-6 -mx-4 px-4 overflow-x-auto">
-          <div className="flex gap-2 min-w-min">
+      {/* Sub-Category Tabs - Scrollable on mobile */}
+      <div className="pt-3 pb-2 px-4 overflow-x-auto">
+        <div className="flex gap-2 min-w-min">
+          <Button
+            variant={selectedSubCategory === 'all' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setSelectedSubCategory('all')}
+            data-testid="subcategory-all"
+            className="shrink-0 text-base font-semibold tracking-wide"
+          >
+            全部
+          </Button>
+          {subCategories.map((category) => (
             <Button
-              variant={selectedSubCategory === 'all' ? 'default' : 'outline'}
+              key={category.id}
+              variant={selectedSubCategory === category.id ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setSelectedSubCategory('all')}
-              data-testid="subcategory-all"
+              onClick={() => setSelectedSubCategory(category.id)}
+              data-testid={`subcategory-${category.slug}`}
               className="shrink-0 text-base font-semibold tracking-wide"
             >
-              全部
+              {category.name}
             </Button>
-            {subCategories.map((category) => (
-              <Button
-                key={category.id}
-                variant={selectedSubCategory === category.id ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setSelectedSubCategory(category.id)}
-                data-testid={`subcategory-${category.slug}`}
-                className="shrink-0 text-base font-semibold tracking-wide"
-              >
-                {category.name}
-              </Button>
-            ))}
-          </div>
+          ))}
         </div>
+      </div>
 
-        {/* Video Grid */}
+      {/* Video Grid */}
+      <div className="px-2 pb-4">
         {videos.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground">
             <p>暂无视频</p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 md:gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 md:gap-3">
             {videos.map((video) => (
               <Card
                 key={video.id}
@@ -200,15 +199,9 @@ export default function HomePage() {
                   )}
                 </div>
                 <div className="p-3">
-                  <h3 className="text-sm font-medium line-clamp-2 mb-1">
+                  <h3 className="text-sm font-medium line-clamp-2">
                     {video.title}
                   </h3>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1">
-                      <Eye className="h-3 w-3" />
-                      {formatViews(video.views)}
-                    </span>
-                  </div>
                 </div>
               </Card>
             ))}
