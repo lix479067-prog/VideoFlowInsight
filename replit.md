@@ -26,9 +26,10 @@ Preferred communication style: Simple, everyday language.
 
 **State Management Strategy**
 - Authentication state managed through React Context (AuthProvider)
+- Theme state managed through React Context (ThemeProvider) with light/dark mode support
 - Server state handled by TanStack Query with automatic caching and refetching
 - Form state managed by React Hook Form with Zod schema validation
-- Local storage used for JWT token persistence
+- Local storage used for JWT token persistence and theme preference
 
 **Key Design Decisions**
 - Content-first approach prioritizing video thumbnails over metadata
@@ -115,5 +116,9 @@ Preferred communication style: Simple, everyday language.
 
 **Styling & Theming**
 - Inter and Roboto font families from Google Fonts
-- Custom CSS variables for light/dark theme support
+- Custom CSS variables for light/dark theme support in :root and .dark classes
+- ThemeProvider component for theme state management with toggleTheme functionality
+- ThemeToggle button component with Moon/Sun icons for switching themes
+- Theme preference persisted in localStorage
 - Tailwind CSS with custom border radius and color configurations
+- Dynamic theme switching via document.documentElement class manipulation

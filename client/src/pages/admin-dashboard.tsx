@@ -40,6 +40,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/lib/auth';
 import { apiRequest, queryClient } from '@/lib/queryClient';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { insertVideoSchema, insertCategorySchema, insertBannerSchema, insertPopupAdSchema } from '@shared/schema';
 import type { Video, Category, Banner, Analytics, PopupAd } from '@shared/schema';
 
@@ -320,14 +321,17 @@ export default function AdminDashboardPage() {
             </Button>
             <h1 className="text-lg font-semibold">管理后台</h1>
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={logout}
-            data-testid="button-admin-logout"
-          >
-            退出登录
-          </Button>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={logout}
+              data-testid="button-admin-logout"
+            >
+              退出登录
+            </Button>
+          </div>
         </div>
       </header>
 
