@@ -46,19 +46,14 @@ const videoFormSchema = insertVideoSchema.extend({
   categoryId: z.string().min(1, '请选择分类'),
 });
 
-export default function AdminPage() {
+export default function AdminDashboardPage() {
   const [, setLocation] = useLocation();
-  const { isAdmin } = useAuth();
+  const { logout } = useAuth();
   const { toast } = useToast();
   const [videoDialogOpen, setVideoDialogOpen] = useState(false);
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
   const [bannerDialogOpen, setBannerDialogOpen] = useState(false);
   const [editingVideo, setEditingVideo] = useState<Video | null>(null);
-
-  if (!isAdmin) {
-    setLocation('/');
-    return null;
-  }
 
   const { data: videos = [] } = useQuery<Video[]>({
     queryKey: ['/api/admin/videos'],
@@ -213,16 +208,26 @@ export default function AdminPage() {
     <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur">
-        <div className="flex h-14 items-center px-4 gap-3">
+        <div className="flex h-14 items-center px-4 gap-3 justify-between">
+          <div className="flex items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setLocation('/')}
+              data-testid="button-back"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <h1 className="text-lg font-semibold">管理后台</h1>
+          </div>
           <Button
             variant="ghost"
-            size="icon"
-            onClick={() => setLocation('/')}
-            data-testid="button-back"
+            size="sm"
+            onClick={logout}
+            data-testid="button-admin-logout"
           >
-            <ArrowLeft className="h-5 w-5" />
+            退出登录
           </Button>
-          <h1 className="text-lg font-semibold">管理后台</h1>
         </div>
       </header>
 
