@@ -163,6 +163,13 @@ export default function HomePage() {
   // 检查是否正在加载关键数据
   const isPageLoading = isSiteTitleLoading || isCategoriesLoading || isVideosLoading || isBannersLoading;
 
+  // 动态更新浏览器标签页标题
+  useEffect(() => {
+    if (siteTitle) {
+      document.title = siteTitle;
+    }
+  }, [siteTitle]);
+
   // 如果正在加载，显示 Loading 状态
   if (isPageLoading) {
     return (
