@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
-import { Play, Clock, Eye, LogOut, Settings } from 'lucide-react';
+import { Play, Clock, Eye, LogOut, Settings, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useAuth } from '@/lib/auth';
@@ -14,8 +14,9 @@ import type { Category, Video, Banner } from '@shared/schema';
 export default function HomePage() {
   const [, setLocation] = useLocation();
   const { user, logout, isAdmin } = useAuth();
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [loginDialogOpen, setLoginDialogOpen] = useState(false);
+  const [selectedMainCategory, setSelectedMainCategory] = useState<string | null>(null);
+  const [selectedSubCategory, setSelectedSubCategory] = useState<string>('all');
 
   // 强制用户登录 - 进入网站自动弹出登录窗口
   useEffect(() => {
@@ -24,14 +25,37 @@ export default function HomePage() {
     }
   }, [user]);
 
-  const { data: categories = [] } = useQuery<Category[]>({
-    queryKey: ['/api/categories'],
+  // 获取主分类
+  const { data: mainCategories = [] } = useQuery<Category[]>({
+    queryKey: ['/api/categories/main'],
   });
 
+  // 设置默认主分类为日韩（第一个）
+  useEffect(() => {
+    if (mainCategories.length > 0 && !selectedMainCategory) {
+      setSelectedMainCategory(mainCategories[0].id);
+    }
+  }, [mainCategories, selectedMainCategory]);
+
+  // 获取当前主分类的子分类
+  const { data: subCategories = [] } = useQuery<Category[]>({
+    queryKey: selectedMainCategory ? ['/api/categories', selectedMainCategory, 'sub'] : [],
+    enabled: !!selectedMainCategory,
+  });
+
+  // 获取视频列表
+  const getVideosQueryKey = () => {
+    if (!selectedMainCategory) return ['/api/videos'];
+    if (selectedSubCategory === 'all') {
+      // 获取主分类下的所有视频
+      return ['/api/videos', selectedMainCategory];
+    }
+    // 获取子分类的视频
+    return ['/api/videos', selectedSubCategory];
+  };
+
   const { data: videos = [] } = useQuery<Video[]>({
-    queryKey: selectedCategory === 'all' 
-      ? ['/api/videos'] 
-      : [`/api/videos/${selectedCategory}`],
+    queryKey: getVideosQueryKey(),
   });
 
   const { data: banners = [] } = useQuery<Banner[]>({
@@ -56,6 +80,13 @@ export default function HomePage() {
   const handleVideoClick = (videoId: string) => {
     setLocation(`/video/${videoId}`);
   };
+
+  const handleMainCategoryChange = (categoryId: string) => {
+    setSelectedMainCategory(categoryId);
+    setSelectedSubCategory('all'); // 重置子分类为"全部"
+  };
+
+  const currentMainCategory = mainCategories.find(c => c.id === selectedMainCategory);
 
   return (
     <div className="min-h-screen bg-background pb-20">
@@ -106,25 +137,25 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* Category Tabs - Scrollable on mobile */}
+        {/* Sub-Category Tabs - Scrollable on mobile */}
         <div className="mb-6 -mx-4 px-4 overflow-x-auto">
           <div className="flex gap-2 min-w-min">
             <Button
-              variant={selectedCategory === 'all' ? 'default' : 'outline'}
+              variant={selectedSubCategory === 'all' ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setSelectedCategory('all')}
-              data-testid="category-all"
+              onClick={() => setSelectedSubCategory('all')}
+              data-testid="subcategory-all"
               className="shrink-0"
             >
               全部
             </Button>
-            {categories.map((category) => (
+            {subCategories.map((category) => (
               <Button
                 key={category.id}
-                variant={selectedCategory === category.id ? 'default' : 'outline'}
+                variant={selectedSubCategory === category.id ? 'default' : 'outline'}
                 size="sm"
-                onClick={() => setSelectedCategory(category.id)}
-                data-testid={`category-${category.slug}`}
+                onClick={() => setSelectedSubCategory(category.id)}
+                data-testid={`subcategory-${category.slug}`}
                 className="shrink-0"
               >
                 {category.name}
@@ -185,27 +216,29 @@ export default function HomePage() {
       {/* Bottom Navigation */}
       <nav className="fixed bottom-0 left-0 right-0 z-50 border-t bg-background h-16">
         <div className="flex h-full items-center justify-around">
-          <Button
-            variant={selectedCategory === 'all' ? 'default' : 'ghost'}
-            className="flex-1 h-full rounded-none flex flex-col gap-1"
-            onClick={() => setSelectedCategory('all')}
-            data-testid="nav-home"
-          >
-            <Play className="h-5 w-5" />
-            <span className="text-xs">首页</span>
-          </Button>
-          {categories.slice(0, 3).map((category) => (
+          {mainCategories.map((category, index) => (
             <Button
               key={category.id}
-              variant={selectedCategory === category.id ? 'default' : 'ghost'}
+              variant={selectedMainCategory === category.id ? 'default' : 'ghost'}
               className="flex-1 h-full rounded-none flex flex-col gap-1"
-              onClick={() => setSelectedCategory(category.id)}
+              onClick={() => handleMainCategoryChange(category.id)}
               data-testid={`nav-${category.slug}`}
             >
               <Play className="h-5 w-5" />
-              <span className="text-xs">{category.name}</span>
+              <span className="text-xs">
+                {index === 0 ? `首页/${category.name}` : category.name}
+              </span>
             </Button>
           ))}
+          <Button
+            variant="ghost"
+            className="flex-1 h-full rounded-none flex flex-col gap-1"
+            onClick={() => setLocation('/profile')}
+            data-testid="nav-profile"
+          >
+            <User className="h-5 w-5" />
+            <span className="text-xs">个人</span>
+          </Button>
         </div>
       </nav>
 

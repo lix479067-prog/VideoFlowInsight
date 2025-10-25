@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from "@/lib/auth";
 import NotFound from "@/pages/not-found";
 import HomePage from "@/pages/home";
 import VideoPage from "@/pages/video";
+import ProfilePage from "@/pages/profile";
 import AdminLoginPage from "@/pages/admin-login";
 import AdminDashboardPage from "@/pages/admin-dashboard";
 
@@ -25,6 +26,7 @@ function Router() {
     <Switch>
       <Route path="/" component={HomePage} />
       <Route path="/video/:id" component={VideoPage} />
+      <Route path="/profile" component={ProfilePage} />
       <Route path="/admin" component={AdminLoginPage} />
       <Route path="/admin/dashboard">
         {() => (

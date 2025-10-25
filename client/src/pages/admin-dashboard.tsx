@@ -65,6 +65,10 @@ export default function AdminDashboardPage() {
     queryKey: ['/api/categories'],
   });
 
+  const { data: mainCategories = [] } = useQuery<Category[]>({
+    queryKey: ['/api/categories/main'],
+  });
+
   const { data: banners = [] } = useQuery<Banner[]>({
     queryKey: ['/api/admin/banners'],
   });
@@ -93,6 +97,7 @@ export default function AdminDashboardPage() {
     defaultValues: {
       name: '',
       slug: '',
+      parentId: null,
       order: 0,
     },
   });
