@@ -111,7 +111,24 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader className="text-left">
-          <DialogTitle className="text-xl">欢迎来到视频网站</DialogTitle>
+          <DialogTitle className="text-xl">
+            欢迎来到
+            <span 
+              className="font-extrabold mx-1 inline-block"
+              style={{
+                background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 50%, #4facfe 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+                backgroundClip: 'text',
+                fontSize: '1.3em',
+                letterSpacing: '0.08em',
+                filter: 'drop-shadow(0 2px 4px rgba(245, 87, 108, 0.3))',
+              }}
+            >
+              peipei
+            </span>
+            社区
+          </DialogTitle>
           <DialogDescription className="text-left">
             请先登录或注册账号以继续浏览
           </DialogDescription>
