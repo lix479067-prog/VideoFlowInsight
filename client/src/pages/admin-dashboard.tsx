@@ -495,7 +495,7 @@ export default function AdminDashboardPage() {
           {/* Categories Tab */}
           <TabsContent value="categories" className="space-y-4">
             <div className="flex justify-between items-center">
-              <h2 className="text-xl font-semibold">分类列表</h2>
+              <h2 className="text-xl font-semibold">分类列表（二级）</h2>
               <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
                 <DialogTrigger asChild>
                   <Button data-testid="button-add-category">
@@ -509,6 +509,31 @@ export default function AdminDashboardPage() {
                   </DialogHeader>
                   <Form {...categoryForm}>
                     <form onSubmit={categoryForm.handleSubmit((data) => createCategoryMutation.mutate(data))} className="space-y-4">
+                      <FormField
+                        control={categoryForm.control}
+                        name="parentId"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>父分类（可选）</FormLabel>
+                            <FormControl>
+                              <select
+                                className="w-full h-9 px-3 rounded-md border border-input bg-background"
+                                data-testid="select-parent-category"
+                                value={field.value || ''}
+                                onChange={(e) => field.onChange(e.target.value || null)}
+                              >
+                                <option value="">无（主分类）</option>
+                                {mainCategories.map((cat) => (
+                                  <option key={cat.id} value={cat.id}>
+                                    {cat.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
                       <FormField
                         control={categoryForm.control}
                         name="name"
@@ -568,37 +593,66 @@ export default function AdminDashboardPage() {
               </Dialog>
             </div>
 
-            <Card>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>名称</TableHead>
-                    <TableHead>标识</TableHead>
-                    <TableHead>排序</TableHead>
-                    <TableHead className="text-right">操作</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {categories.map((category) => (
-                    <TableRow key={category.id}>
-                      <TableCell className="font-medium">{category.name}</TableCell>
-                      <TableCell>{category.slug}</TableCell>
-                      <TableCell>{category.order}</TableCell>
-                      <TableCell className="text-right">
+            {/* Main Categories and Their Subcategories */}
+            <div className="space-y-6">
+              {mainCategories.map((mainCat) => {
+                const subCats = categories.filter(c => c.parentId === mainCat.id);
+                return (
+                  <Card key={mainCat.id}>
+                    <div className="p-4 border-b bg-muted/50">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h3 className="font-semibold text-lg">{mainCat.name}</h3>
+                          <p className="text-sm text-muted-foreground">
+                            标识: {mainCat.slug} | 排序: {mainCat.order}
+                          </p>
+                        </div>
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={() => deleteCategoryMutation.mutate(category.id)}
-                          data-testid={`button-delete-category-${category.id}`}
+                          onClick={() => deleteCategoryMutation.mutate(mainCat.id)}
+                          data-testid={`button-delete-category-${mainCat.id}`}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Card>
+                      </div>
+                    </div>
+                    <div className="p-4">
+                      <h4 className="text-sm font-medium mb-3 text-muted-foreground">
+                        子分类 ({subCats.length})
+                      </h4>
+                      {subCats.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">暂无子分类</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {subCats.map((subCat) => (
+                            <div
+                              key={subCat.id}
+                              className="flex items-center justify-between p-3 rounded-md border bg-background"
+                            >
+                              <div>
+                                <p className="font-medium">{subCat.name}</p>
+                                <p className="text-sm text-muted-foreground">
+                                  标识: {subCat.slug} | 排序: {subCat.order}
+                                </p>
+                              </div>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => deleteCategoryMutation.mutate(subCat.id)}
+                                data-testid={`button-delete-category-${subCat.id}`}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
           </TabsContent>
 
           {/* Banners Tab */}
