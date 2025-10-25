@@ -6,11 +6,13 @@ import { apiRequest } from '@/lib/queryClient';
 import type { PopupAd } from '@shared/schema';
 
 // localStorage 键名
-const POPUP_STATE_KEY = 'popup_ad_state_v2'; // 改个名字，避免旧逻辑干扰
+const POPUP_STATE_KEY = 'popup_ad_state_v2';
 
 // 弹窗状态接口
 interface PopupState {
   lastShownTime?: number;      // 上次显示的时间戳
+  closeTime?: number;          // 弹窗应该关闭的时间戳
+  adIndex?: number;            // 当前显示的广告索引
   configUpdateTime?: number;   // 配置更新时间（用于检测配置变化）
 }
 
@@ -77,6 +79,61 @@ export default function PopupAdDialog() {
       });
     }
 
+    // 检查是否需要恢复弹窗显示
+    const restorePopup = (): boolean => {
+      const now = Date.now();
+      const state = getPopupState();
+      
+      // 如果有保存的关闭时间和广告索引
+      if (state.closeTime && state.adIndex !== undefined) {
+        // 检查是否还在显示期间
+        if (now < state.closeTime) {
+          console.log('[弹窗广告] 恢复显示', {
+            adIndex: state.adIndex,
+            closeTime: new Date(state.closeTime).toLocaleString(),
+            remainingTime: Math.floor((state.closeTime - now) / 1000) + '秒',
+          });
+          
+          // 恢复弹窗显示
+          setCurrentAdIndex(state.adIndex);
+          setShowPopup(true);
+          
+          // 设置剩余时间的自动关闭定时器
+          const remainingTime = state.closeTime - now;
+          setTimeout(() => {
+            console.log('[弹窗广告] 自动关闭');
+            setShowPopup(false);
+            
+            // 清除 closeTime 和 adIndex（表示弹窗已关闭）
+            const currentState = getPopupState();
+            savePopupState({
+              ...currentState,
+              closeTime: undefined,
+              adIndex: undefined,
+            });
+          }, remainingTime);
+          
+          return true;
+        } else {
+          console.log('[弹窗广告] 显示时间已过期，清除状态');
+          // 显示时间已过期，清除状态
+          const currentState = getPopupState();
+          savePopupState({
+            ...currentState,
+            closeTime: undefined,
+            adIndex: undefined,
+          });
+        }
+      }
+      return false;
+    };
+
+    // 尝试恢复弹窗
+    const restored = restorePopup();
+    if (restored) {
+      return; // 已恢复，不需要继续检查新周期
+    }
+
     // 计算下一次弹窗时间
     const calculateNextPopupTime = (): number => {
       const now = Date.now();
@@ -120,18 +177,22 @@ export default function PopupAdDialog() {
       const showCount = state.lastShownTime ? 
         Math.floor((now - configUpdateTime) / intervalMs) : 0;
       const adIndex = showCount % popupAds.length;
+      const closeTime = now + displayDurationMs;
       
       console.log('[弹窗广告] 显示弹窗', {
         adIndex,
         adUrl: popupAds[adIndex]?.imageUrl,
+        closeTime: new Date(closeTime).toLocaleString(),
       });
       
       setCurrentAdIndex(adIndex);
       setShowPopup(true);
       
-      // 更新状态
+      // 更新状态（保存关闭时间和广告索引）
       savePopupState({
         lastShownTime: now,
+        closeTime,
+        adIndex,
         configUpdateTime,
       });
       
@@ -139,6 +200,14 @@ export default function PopupAdDialog() {
       setTimeout(() => {
         console.log('[弹窗广告] 自动关闭');
         setShowPopup(false);
+        
+        // 清除 closeTime 和 adIndex（表示弹窗已关闭）
+        const currentState = getPopupState();
+        savePopupState({
+          ...currentState,
+          closeTime: undefined,
+          adIndex: undefined,
+        });
       }, displayDurationMs);
     };
 
@@ -191,9 +260,17 @@ export default function PopupAdDialog() {
       // Open link in new tab
       window.open(popupAd.linkUrl, '_blank');
 
-      // 关闭弹窗
+      // 关闭弹窗并清除显示状态
       console.log('[弹窗广告] 用户点击广告，关闭弹窗');
       setShowPopup(false);
+      
+      // 清除 closeTime 和 adIndex（防止刷新后恢复）
+      const state = getPopupState();
+      savePopupState({
+        ...state,
+        closeTime: undefined,
+        adIndex: undefined,
+      });
     } catch (error) {
       console.error('Failed to track popup ad click:', error);
     }
