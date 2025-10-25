@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
-import { Play, Clock, Eye, LogOut, Settings, Shield, LogIn } from 'lucide-react';
+import { Play, Clock, Eye, LogOut, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useAuth } from '@/lib/auth';
@@ -15,6 +15,13 @@ export default function HomePage() {
   const { user, logout, isAdmin } = useAuth();
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [loginDialogOpen, setLoginDialogOpen] = useState(false);
+
+  // 强制用户登录 - 进入网站自动弹出登录窗口
+  useEffect(() => {
+    if (!user) {
+      setLoginDialogOpen(true);
+    }
+  }, [user]);
 
   const { data: categories = [] } = useQuery<Category[]>({
     queryKey: ['/api/categories'],
@@ -77,28 +84,7 @@ export default function HomePage() {
                   <LogOut className="h-5 w-5" />
                 </Button>
               </>
-            ) : (
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setLoginDialogOpen(true)}
-                  data-testid="button-user-login"
-                >
-                  <LogIn className="h-4 w-4 mr-2" />
-                  登录
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setLocation('/admin')}
-                  data-testid="button-admin-login"
-                >
-                  <Shield className="h-4 w-4 mr-2" />
-                  管理
-                </Button>
-              </div>
-            )}
+            ) : null}
           </div>
         </div>
       </header>

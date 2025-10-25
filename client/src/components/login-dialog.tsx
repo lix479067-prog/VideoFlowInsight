@@ -37,7 +37,7 @@ interface LoginDialogProps {
 }
 
 export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
-  const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
+  const [activeTab, setActiveTab] = useState<'login' | 'register'>('register');
   const { toast } = useToast();
   const { login } = useAuth();
 
@@ -109,11 +109,11 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader>
-          <DialogTitle>欢迎回来</DialogTitle>
+          <DialogTitle>欢迎来到视频网站</DialogTitle>
           <DialogDescription>
-            登录或注册以获得更好的观看体验
+            请先登录或注册账号以继续浏览
           </DialogDescription>
         </DialogHeader>
 

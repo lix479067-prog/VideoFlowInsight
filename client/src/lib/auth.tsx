@@ -38,7 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(null);
     localStorage.removeItem('user');
     localStorage.removeItem('token');
-    setLocation('/login');
+    setLocation('/');
   };
 
   return (
