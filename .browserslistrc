@@ -1,0 +1,21 @@
+# 浏览器兼容性配置
+# 确保支持 Safari、Chrome、Firefox 等主流浏览器
+
+# 生产环境
+> 0.5%
+last 2 versions
+not dead
+
+# Safari 特别支持
+Safari >= 11
+iOS >= 11
+
+# Chrome & Edge
+Chrome >= 64
+Edge >= 79
+
+# Firefox
+Firefox >= 67
+
+# 不支持IE
+not IE 11
