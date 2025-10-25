@@ -8,7 +8,6 @@ import { useAuth } from '@/lib/auth';
 import { formatDuration, formatViews } from '@/lib/utils';
 import { queryClient, apiRequest } from '@/lib/queryClient';
 import { LoginDialog } from '@/components/login-dialog';
-import PopupAdDialog from '@/components/popup-ad-dialog';
 import { ThemeToggle } from '@/components/theme-toggle';
 import type { Category, Video, Banner } from '@shared/schema';
 
@@ -245,9 +244,6 @@ export default function HomePage() {
 
       {/* Login Dialog */}
       <LoginDialog open={loginDialogOpen} onOpenChange={setLoginDialogOpen} />
-
-      {/* Popup Ad Dialog - Shows after 10 minutes of browsing */}
-      {user && <PopupAdDialog />}
     </div>
   );
 }

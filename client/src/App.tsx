@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { ThemeProvider } from "@/components/theme-provider";
+import PopupAdDialog from "@/components/popup-ad-dialog";
 import NotFound from "@/pages/not-found";
 import HomePage from "@/pages/home";
 import VideoPage from "@/pages/video";
@@ -23,19 +24,30 @@ function AdminRoute({ component: Component }: { component: () => JSX.Element | n
 }
 
 function Router() {
+  const [location] = useLocation();
+  const { user } = useAuth();
+  
+  // 判断是否在管理页面
+  const isAdminPage = location.startsWith('/admin');
+  
   return (
-    <Switch>
-      <Route path="/" component={HomePage} />
-      <Route path="/video/:id" component={VideoPage} />
-      <Route path="/profile" component={ProfilePage} />
-      <Route path="/admin" component={AdminLoginPage} />
-      <Route path="/admin/dashboard">
-        {() => (
-          <AdminRoute component={AdminDashboardPage} />
-        )}
-      </Route>
-      <Route component={NotFound} />
-    </Switch>
+    <>
+      <Switch>
+        <Route path="/" component={HomePage} />
+        <Route path="/video/:id" component={VideoPage} />
+        <Route path="/profile" component={ProfilePage} />
+        <Route path="/admin" component={AdminLoginPage} />
+        <Route path="/admin/dashboard">
+          {() => (
+            <AdminRoute component={AdminDashboardPage} />
+          )}
+        </Route>
+        <Route component={NotFound} />
+      </Switch>
+      
+      {/* 弹窗广告 - 在所有非管理页面显示 */}
+      {user && !isAdminPage && <PopupAdDialog />}
+    </>
   );
 }
 
