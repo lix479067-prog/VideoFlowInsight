@@ -1,0 +1,320 @@
+import type { Express, Request, Response, NextFunction } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import { insertUserSchema, insertVideoSchema, insertCategorySchema, insertBannerSchema } from "@shared/schema";
+
+const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key-change-in-production";
+
+// Extend Express Request to include user info
+declare global {
+  namespace Express {
+    interface Request {
+      user?: {
+        id: string;
+        phone: string;
+        isAdmin: boolean;
+      };
+    }
+  }
+}
+
+// Middleware to track IP analytics
+async function trackAnalytics(req: Request, res: Response, next: NextFunction) {
+  try {
+    const ipAddress = req.ip || req.connection.remoteAddress || 'unknown';
+    const userAgent = req.headers['user-agent'];
+    const page = req.path;
+
+    await storage.createAnalytics({
+      ipAddress,
+      userAgent,
+      page,
+    });
+  } catch (error) {
+    console.error('Analytics tracking error:', error);
+  }
+  next();
+}
+
+// Middleware to verify authentication
+async function requireAuth(req: Request, res: Response, next: NextFunction) {
+  try {
+    const authHeader = req.headers.authorization;
+    const token = authHeader?.replace('Bearer ', '');
+
+    if (!token) {
+      return res.status(401).json({ error: "未授权" });
+    }
+
+    const decoded = jwt.verify(token, JWT_SECRET) as {
+      id: string;
+      phone: string;
+      isAdmin: boolean;
+    };
+
+    req.user = decoded;
+    next();
+  } catch (error) {
+    res.status(401).json({ error: "无效的token" });
+  }
+}
+
+// Middleware to verify admin role
+async function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  if (!req.user?.isAdmin) {
+    return res.status(403).json({ error: "需要管理员权限" });
+  }
+  next();
+}
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Apply analytics tracking to all routes
+  app.use(trackAnalytics);
+
+  // ===== Auth Routes =====
+  
+  // Register
+  app.post("/api/auth/register", async (req: Request, res: Response) => {
+    try {
+      const data = insertUserSchema.parse(req.body);
+      
+      // Check if phone already exists
+      const existingUser = await storage.getUserByPhone(data.phone);
+      if (existingUser) {
+        return res.status(400).json({ error: "手机号已被注册" });
+      }
+
+      // Hash password
+      const hashedPassword = await bcrypt.hash(data.password, 10);
+
+      // Create user
+      const user = await storage.createUser({
+        ...data,
+        password: hashedPassword,
+        isAdmin: false,
+      });
+
+      // Generate JWT token
+      const token = jwt.sign(
+        { id: user.id, phone: user.phone, isAdmin: user.isAdmin },
+        JWT_SECRET,
+        { expiresIn: '30d' }
+      );
+
+      // Don't return password
+      const { password, ...userWithoutPassword } = user;
+      res.json({ user: userWithoutPassword, token });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  // Login
+  app.post("/api/auth/login", async (req: Request, res: Response) => {
+    try {
+      const { phone, password } = req.body;
+
+      const user = await storage.getUserByPhone(phone);
+      if (!user) {
+        return res.status(401).json({ error: "手机号或密码错误" });
+      }
+
+      const validPassword = await bcrypt.compare(password, user.password);
+      if (!validPassword) {
+        return res.status(401).json({ error: "手机号或密码错误" });
+      }
+
+      // Generate JWT token
+      const token = jwt.sign(
+        { id: user.id, phone: user.phone, isAdmin: user.isAdmin },
+        JWT_SECRET,
+        { expiresIn: '30d' }
+      );
+
+      const { password: _, ...userWithoutPassword } = user;
+      res.json({ user: userWithoutPassword, token });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  // ===== Public Routes =====
+
+  // Get categories
+  app.get("/api/categories", async (req: Request, res: Response) => {
+    try {
+      const categories = await storage.getCategories();
+      res.json(categories);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get single video (must come before the categoryId route)
+  app.get("/api/video/:id", async (req: Request, res: Response) => {
+    try {
+      const video = await storage.getVideo(req.params.id);
+      if (!video) {
+        return res.status(404).json({ error: "视频未找到" });
+      }
+      res.json(video);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get videos (optionally filtered by category)
+  app.get("/api/videos/:categoryId?", async (req: Request, res: Response) => {
+    try {
+      const { categoryId } = req.params;
+      let videos;
+      
+      if (categoryId && categoryId !== 'all') {
+        videos = await storage.getVideos(categoryId);
+      } else {
+        videos = await storage.getVideos();
+      }
+      
+      res.json(videos);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Increment video views
+  app.post("/api/video/:id/view", async (req: Request, res: Response) => {
+    try {
+      await storage.incrementVideoViews(req.params.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get active banners
+  app.get("/api/banners/active", async (req: Request, res: Response) => {
+    try {
+      const banners = await storage.getActiveBanners();
+      res.json(banners);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Increment banner clicks
+  app.post("/api/banners/:id/click", async (req: Request, res: Response) => {
+    try {
+      await storage.incrementBannerClicks(req.params.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ===== Admin Routes =====
+  // Protected with authentication and admin authorization middleware
+
+  // Videos Management
+  app.get("/api/admin/videos", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const videos = await storage.getVideos();
+      res.json(videos);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/admin/videos", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const data = insertVideoSchema.parse(req.body);
+      const video = await storage.createVideo(data);
+      res.json(video);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.put("/api/admin/videos/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const data = insertVideoSchema.partial().parse(req.body);
+      const video = await storage.updateVideo(req.params.id, data);
+      res.json(video);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.delete("/api/admin/videos/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      await storage.deleteVideo(req.params.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Categories Management
+  app.post("/api/admin/categories", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const data = insertCategorySchema.parse(req.body);
+      const category = await storage.createCategory(data);
+      res.json(category);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.delete("/api/admin/categories/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      await storage.deleteCategory(req.params.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Banners Management
+  app.get("/api/admin/banners", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const banners = await storage.getBanners();
+      res.json(banners);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/admin/banners", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const data = insertBannerSchema.parse(req.body);
+      const banner = await storage.createBanner(data);
+      res.json(banner);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.delete("/api/admin/banners/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      await storage.deleteBanner(req.params.id);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Analytics
+  app.get("/api/admin/analytics", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const analytics = await storage.getAnalytics();
+      res.json(analytics);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  const httpServer = createServer(app);
+
+  return httpServer;
+}

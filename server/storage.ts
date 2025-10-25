@@ -1,0 +1,193 @@
+// Reference: javascript_database blueprint - modified for our schema
+import {
+  users,
+  categories,
+  videos,
+  banners,
+  analytics,
+  type User,
+  type InsertUser,
+  type Category,
+  type InsertCategory,
+  type Video,
+  type InsertVideo,
+  type Banner,
+  type InsertBanner,
+  type Analytics,
+  type InsertAnalytics,
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, desc } from "drizzle-orm";
+
+export interface IStorage {
+  // Users
+  getUser(id: string): Promise<User | undefined>;
+  getUserByPhone(phone: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+
+  // Categories
+  getCategories(): Promise<Category[]>;
+  getCategory(id: string): Promise<Category | undefined>;
+  createCategory(category: InsertCategory): Promise<Category>;
+  deleteCategory(id: string): Promise<void>;
+
+  // Videos
+  getVideos(categoryId?: string): Promise<Video[]>;
+  getVideo(id: string): Promise<Video | undefined>;
+  createVideo(video: InsertVideo): Promise<Video>;
+  updateVideo(id: string, video: Partial<InsertVideo>): Promise<Video>;
+  deleteVideo(id: string): Promise<void>;
+  incrementVideoViews(id: string): Promise<void>;
+
+  // Banners
+  getBanners(): Promise<Banner[]>;
+  getActiveBanners(): Promise<Banner[]>;
+  createBanner(banner: InsertBanner): Promise<Banner>;
+  deleteBanner(id: string): Promise<void>;
+  incrementBannerClicks(id: string): Promise<void>;
+
+  // Analytics
+  getAnalytics(): Promise<Analytics[]>;
+  createAnalytics(analytics: InsertAnalytics): Promise<Analytics>;
+}
+
+export class DatabaseStorage implements IStorage {
+  // Users
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
+
+  async getUserByPhone(phone: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.phone, phone));
+    return user || undefined;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(insertUser)
+      .returning();
+    return user;
+  }
+
+  // Categories
+  async getCategories(): Promise<Category[]> {
+    return await db.select().from(categories).orderBy(categories.order);
+  }
+
+  async getCategory(id: string): Promise<Category | undefined> {
+    const [category] = await db.select().from(categories).where(eq(categories.id, id));
+    return category || undefined;
+  }
+
+  async createCategory(insertCategory: InsertCategory): Promise<Category> {
+    const [category] = await db
+      .insert(categories)
+      .values(insertCategory)
+      .returning();
+    return category;
+  }
+
+  async deleteCategory(id: string): Promise<void> {
+    await db.delete(categories).where(eq(categories.id, id));
+  }
+
+  // Videos
+  async getVideos(categoryId?: string): Promise<Video[]> {
+    if (categoryId) {
+      return await db
+        .select()
+        .from(videos)
+        .where(eq(videos.categoryId, categoryId))
+        .orderBy(desc(videos.createdAt));
+    }
+    return await db.select().from(videos).orderBy(desc(videos.createdAt));
+  }
+
+  async getVideo(id: string): Promise<Video | undefined> {
+    const [video] = await db.select().from(videos).where(eq(videos.id, id));
+    return video || undefined;
+  }
+
+  async createVideo(insertVideo: InsertVideo): Promise<Video> {
+    const [video] = await db
+      .insert(videos)
+      .values(insertVideo)
+      .returning();
+    return video;
+  }
+
+  async updateVideo(id: string, updateData: Partial<InsertVideo>): Promise<Video> {
+    const [video] = await db
+      .update(videos)
+      .set(updateData)
+      .where(eq(videos.id, id))
+      .returning();
+    return video;
+  }
+
+  async deleteVideo(id: string): Promise<void> {
+    await db.delete(videos).where(eq(videos.id, id));
+  }
+
+  async incrementVideoViews(id: string): Promise<void> {
+    const video = await this.getVideo(id);
+    if (video) {
+      await db
+        .update(videos)
+        .set({ views: video.views + 1 })
+        .where(eq(videos.id, id));
+    }
+  }
+
+  // Banners
+  async getBanners(): Promise<Banner[]> {
+    return await db.select().from(banners).orderBy(desc(banners.createdAt));
+  }
+
+  async getActiveBanners(): Promise<Banner[]> {
+    return await db
+      .select()
+      .from(banners)
+      .where(eq(banners.isActive, true))
+      .orderBy(desc(banners.createdAt));
+  }
+
+  async createBanner(insertBanner: InsertBanner): Promise<Banner> {
+    const [banner] = await db
+      .insert(banners)
+      .values(insertBanner)
+      .returning();
+    return banner;
+  }
+
+  async deleteBanner(id: string): Promise<void> {
+    await db.delete(banners).where(eq(banners.id, id));
+  }
+
+  async incrementBannerClicks(id: string): Promise<void> {
+    const [banner] = await db.select().from(banners).where(eq(banners.id, id));
+    if (banner) {
+      await db
+        .update(banners)
+        .set({ clicks: banner.clicks + 1 })
+        .where(eq(banners.id, id));
+    }
+  }
+
+  // Analytics
+  async getAnalytics(): Promise<Analytics[]> {
+    return await db.select().from(analytics).orderBy(desc(analytics.visitedAt)).limit(500);
+  }
+
+  async createAnalytics(insertAnalytics: InsertAnalytics): Promise<Analytics> {
+    const [analytic] = await db
+      .insert(analytics)
+      .values(insertAnalytics)
+      .returning();
+    return analytic;
+  }
+}
+
+export const storage = new DatabaseStorage();
