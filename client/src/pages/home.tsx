@@ -193,13 +193,13 @@ export default function HomePage() {
                     </div>
                   )}
                   {video.duration && (
-                    <div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-2 py-1 rounded">
+                    <div className="absolute bottom-1 right-1 bg-black/80 text-white text-xs px-1.5 py-0.5 rounded">
                       {formatDuration(video.duration)}
                     </div>
                   )}
                 </div>
-                <div className="p-3">
-                  <h3 className="text-sm font-medium line-clamp-2">
+                <div className="px-2 py-1.5">
+                  <h3 className="text-xs font-medium line-clamp-2 leading-tight">
                     {video.title}
                   </h3>
                 </div>
