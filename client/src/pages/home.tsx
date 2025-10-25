@@ -27,7 +27,7 @@ export default function HomePage() {
   }, [user, isLoading]);
 
   // 获取网站标题设置
-  const { data: siteTitleSetting } = useQuery<SiteSetting>({
+  const { data: siteTitleSetting, isLoading: isSiteTitleLoading } = useQuery<SiteSetting>({
     queryKey: ['/api/settings', 'site_title'],
     staleTime: Infinity,
     gcTime: 1000 * 60 * 60 * 24, // 24小时
@@ -45,7 +45,7 @@ export default function HomePage() {
   const bannerInterval = parseInt(bannerIntervalSetting?.value || '10') * 1000; // 转换为毫秒，默认10秒
 
   // 获取主分类
-  const { data: mainCategories = [] } = useQuery<Category[]>({
+  const { data: mainCategories = [], isLoading: isCategoriesLoading } = useQuery<Category[]>({
     queryKey: ['/api/categories/main'],
   });
 
@@ -73,11 +73,11 @@ export default function HomePage() {
     return ['/api/videos', selectedSubCategory];
   };
 
-  const { data: videos = [] } = useQuery<Video[]>({
+  const { data: videos = [], isLoading: isVideosLoading } = useQuery<Video[]>({
     queryKey: getVideosQueryKey(),
   });
 
-  const { data: banners = [] } = useQuery<Banner[]>({
+  const { data: banners = [], isLoading: isBannersLoading } = useQuery<Banner[]>({
     queryKey: ['/api/banners/active'],
   });
 
@@ -159,6 +159,21 @@ export default function HomePage() {
       };
     }
   };
+
+  // 检查是否正在加载关键数据
+  const isPageLoading = isSiteTitleLoading || isCategoriesLoading || isVideosLoading || isBannersLoading;
+
+  // 如果正在加载，显示 Loading 状态
+  if (isPageLoading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-background">
+        <div className="text-center">
+          <div className="mb-4 inline-block h-12 w-12 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent"></div>
+          <p className="text-muted-foreground">加载中...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background pb-20">
