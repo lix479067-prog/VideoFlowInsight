@@ -13,17 +13,18 @@ import type { Category, Video, Banner, SiteSetting } from '@shared/schema';
 
 export default function HomePage() {
   const [, setLocation] = useLocation();
-  const { user, logout, isAdmin } = useAuth();
+  const { user, logout, isAdmin, isLoading } = useAuth();
   const [loginDialogOpen, setLoginDialogOpen] = useState(false);
   const [selectedMainCategory, setSelectedMainCategory] = useState<string | null>(null);
   const [selectedSubCategory, setSelectedSubCategory] = useState<string>('all');
 
   // 强制用户登录 - 进入网站自动弹出登录窗口
+  // 等待 AuthProvider 初始化完成后再判断
   useEffect(() => {
-    if (!user) {
+    if (!isLoading && !user) {
       setLoginDialogOpen(true);
     }
-  }, [user]);
+  }, [user, isLoading]);
 
   // 获取网站标题设置
   const { data: siteTitleSetting } = useQuery<SiteSetting>({
