@@ -36,6 +36,8 @@ Preferred communication style: Simple, everyday language.
 - Toast notifications for user feedback instead of modal alerts
 - Protected routes using a PrivateRoute wrapper component
 - Token-based authentication with Bearer tokens in request headers
+- Configurable site title with automatic font size and letter spacing adaptation (1-4 chars: 18-20px, 5-7 chars: 16-18px, 8-10 chars: 14-16px, 11+ chars: 12-14px)
+- Banner carousel system that automatically rotates multiple banners in a single position with configurable interval (default 10 seconds)
 
 ### Backend Architecture
 
@@ -56,6 +58,10 @@ Preferred communication style: Simple, everyday language.
 - `/api/categories/*` - Category management
 - `/api/banners/*` - Banner management and click tracking
 - `/api/analytics/*` - Analytics data retrieval
+- `/api/settings/*` - Site settings (public read, admin-only write)
+  - GET `/api/settings/:key` - Get a specific setting by key
+  - GET `/api/settings` - Get all settings
+  - PUT `/api/admin/settings` - Update a setting (admin only)
 
 **Middleware Pipeline**
 - Request logging with response time tracking
@@ -76,6 +82,9 @@ Preferred communication style: Simple, everyday language.
 - Videos with foreign key relationships to categories
 - Banners with active status and click tracking
 - Analytics table for IP-based usage tracking with timestamps
+- Site settings table (key-value storage) for configurable site features:
+  - `site_title`: Website title with adaptive typography (default: "战神捶我捶我捶死我")
+  - `banner_interval`: Banner carousel rotation interval in seconds (default: "10")
 
 **Admin Credentials**
 - Admin account must be created manually with username and password
