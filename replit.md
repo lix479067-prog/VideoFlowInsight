@@ -78,7 +78,14 @@ Preferred communication style: Simple, everyday language.
 
 **Schema Design**
 - Users table with username-based authentication and admin flags
-- Categories with ordering support for display priority
+- Categories with two-level hierarchy (main categories and subcategories):
+  - Main categories: `parentId` is NULL
+  - Subcategories: `parentId` references a main category
+  - Support for rename functionality with backend name validation (trims whitespace, rejects empty names)
+  - Intelligent deletion with two options:
+    - Delete all videos: Cascades deletion to all videos in the category
+    - Preserve videos: Redistributes videos evenly to sibling categories or other categories
+    - Throws error if preserve option is selected but no target categories exist
 - Videos with foreign key relationships to categories
 - Banners with active status and click tracking
 - Analytics table for IP-based usage tracking with timestamps
