@@ -131,14 +131,14 @@ export default function HomePage() {
       {/* Banner - Full Width, No Gap */}
       {activeBanner && (
         <div
-          className="overflow-hidden cursor-pointer hover-elevate active-elevate-2"
+          className="overflow-hidden cursor-pointer hover-elevate active-elevate-2 bg-muted"
           onClick={() => handleBannerClick(activeBanner)}
           data-testid="banner-ad"
         >
           <img
             src={activeBanner.imageUrl}
             alt="广告横幅"
-            className="w-full aspect-[21/9] md:aspect-[16/5] object-cover"
+            className="w-full h-auto object-contain"
           />
         </div>
       )}
