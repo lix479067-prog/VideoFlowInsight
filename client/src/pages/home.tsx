@@ -123,21 +123,22 @@ export default function HomePage() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-7xl px-4 py-4">
-        {/* Banner */}
-        {activeBanner && (
-          <div
-            className="mb-6 overflow-hidden rounded-lg cursor-pointer hover-elevate active-elevate-2"
-            onClick={() => handleBannerClick(activeBanner)}
-            data-testid="banner-ad"
-          >
-            <img
-              src={activeBanner.imageUrl}
-              alt="广告横幅"
-              className="w-full aspect-[21/9] md:aspect-[16/5] object-cover"
-            />
-          </div>
-        )}
+      {/* Banner - Full Width, No Gap */}
+      {activeBanner && (
+        <div
+          className="overflow-hidden cursor-pointer hover-elevate active-elevate-2"
+          onClick={() => handleBannerClick(activeBanner)}
+          data-testid="banner-ad"
+        >
+          <img
+            src={activeBanner.imageUrl}
+            alt="广告横幅"
+            className="w-full aspect-[21/9] md:aspect-[16/5] object-cover"
+          />
+        </div>
+      )}
+
+      <div className="mx-auto max-w-7xl px-4 pt-6 pb-4">
 
         {/* Sub-Category Tabs - Scrollable on mobile */}
         <div className="mb-6 -mx-4 px-4 overflow-x-auto">
