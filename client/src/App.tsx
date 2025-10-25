@@ -5,17 +5,16 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import NotFound from "@/pages/not-found";
-import LoginPage from "@/pages/login";
 import HomePage from "@/pages/home";
 import VideoPage from "@/pages/video";
-import AdminPage from "@/pages/admin";
+import AdminLoginPage from "@/pages/admin-login";
+import AdminDashboardPage from "@/pages/admin-dashboard";
 
-function PrivateRoute({ component: Component }: { component: () => JSX.Element | null }) {
-  const { user } = useAuth();
-  const [location] = useLocation();
+function AdminRoute({ component: Component }: { component: () => JSX.Element | null }) {
+  const { user, isAdmin } = useAuth();
   
-  if (!user) {
-    return <Redirect to="/login" />;
+  if (!user || !isAdmin) {
+    return <Redirect to="/admin" />;
   }
   
   return <Component />;
@@ -24,12 +23,12 @@ function PrivateRoute({ component: Component }: { component: () => JSX.Element |
 function Router() {
   return (
     <Switch>
-      <Route path="/login" component={LoginPage} />
       <Route path="/" component={HomePage} />
       <Route path="/video/:id" component={VideoPage} />
-      <Route path="/admin">
+      <Route path="/admin" component={AdminLoginPage} />
+      <Route path="/admin/dashboard">
         {() => (
-          <PrivateRoute component={AdminPage} />
+          <AdminRoute component={AdminDashboardPage} />
         )}
       </Route>
       <Route component={NotFound} />

@@ -1,18 +1,20 @@
 import { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
-import { Play, Clock, Eye, LogOut, Settings } from 'lucide-react';
+import { Play, Clock, Eye, LogOut, Settings, Shield, LogIn } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useAuth } from '@/lib/auth';
 import { formatDuration, formatViews } from '@/lib/utils';
 import { queryClient, apiRequest } from '@/lib/queryClient';
+import { LoginDialog } from '@/components/login-dialog';
 import type { Category, Video, Banner } from '@shared/schema';
 
 export default function HomePage() {
   const [, setLocation] = useLocation();
   const { user, logout, isAdmin } = useAuth();
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [loginDialogOpen, setLoginDialogOpen] = useState(false);
 
   const { data: categories = [] } = useQuery<Category[]>({
     queryKey: ['/api/categories'],
@@ -76,15 +78,26 @@ export default function HomePage() {
                 </Button>
               </>
             ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setLocation('/login')}
-                data-testid="button-login"
-              >
-                <Shield className="h-4 w-4 mr-2" />
-                管理员登录
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setLoginDialogOpen(true)}
+                  data-testid="button-user-login"
+                >
+                  <LogIn className="h-4 w-4 mr-2" />
+                  登录
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setLocation('/admin')}
+                  data-testid="button-admin-login"
+                >
+                  <Shield className="h-4 w-4 mr-2" />
+                  管理
+                </Button>
+              </div>
             )}
           </div>
         </div>
@@ -208,6 +221,9 @@ export default function HomePage() {
           ))}
         </div>
       </nav>
+
+      {/* Login Dialog */}
+      <LoginDialog open={loginDialogOpen} onOpenChange={setLoginDialogOpen} />
     </div>
   );
 }

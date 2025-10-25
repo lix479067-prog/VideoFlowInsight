@@ -1,0 +1,249 @@
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/lib/auth';
+import { useMutation } from '@tanstack/react-query';
+import { apiRequest } from '@/lib/queryClient';
+import type { User } from '@shared/schema';
+
+const loginSchema = z.object({
+  phone: z.string().min(11, '请输入有效的手机号'),
+  password: z.string().min(6, '密码至少6个字符'),
+});
+
+const registerSchema = loginSchema.extend({
+  confirmPassword: z.string().min(6, '请确认密码'),
+}).refine((data) => data.password === data.confirmPassword, {
+  message: '两次密码不一致',
+  path: ['confirmPassword'],
+});
+
+interface LoginDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
+  const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
+  const { toast } = useToast();
+  const { login } = useAuth();
+
+  const loginForm = useForm({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      phone: '',
+      password: '',
+    },
+  });
+
+  const registerForm = useForm({
+    resolver: zodResolver(registerSchema),
+    defaultValues: {
+      phone: '',
+      password: '',
+      confirmPassword: '',
+    },
+  });
+
+  const loginMutation = useMutation({
+    mutationFn: async (data: z.infer<typeof loginSchema>) => {
+      return await apiRequest<{ user: User; token: string }>('POST', '/api/auth/login', data);
+    },
+    onSuccess: (response) => {
+      login(response.user, response.token);
+      toast({ title: '登录成功' });
+      onOpenChange(false);
+      loginForm.reset();
+    },
+    onError: () => {
+      toast({
+        title: '登录失败',
+        description: '手机号或密码错误',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const registerMutation = useMutation({
+    mutationFn: async (data: z.infer<typeof registerSchema>) => {
+      return await apiRequest<{ user: User; token: string }>('POST', '/api/auth/register', {
+        phone: data.phone,
+        password: data.password,
+      });
+    },
+    onSuccess: (response) => {
+      login(response.user, response.token);
+      toast({ title: '注册成功' });
+      onOpenChange(false);
+      registerForm.reset();
+    },
+    onError: () => {
+      toast({
+        title: '注册失败',
+        description: '该手机号已被注册',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const handleLogin = (data: z.infer<typeof loginSchema>) => {
+    loginMutation.mutate(data);
+  };
+
+  const handleRegister = (data: z.infer<typeof registerSchema>) => {
+    registerMutation.mutate(data);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>欢迎回来</DialogTitle>
+          <DialogDescription>
+            登录或注册以获得更好的观看体验
+          </DialogDescription>
+        </DialogHeader>
+
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'login' | 'register')}>
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="login" data-testid="tab-login">登录</TabsTrigger>
+            <TabsTrigger value="register" data-testid="tab-register">注册</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="login" className="mt-4">
+            <Form {...loginForm}>
+              <form onSubmit={loginForm.handleSubmit(handleLogin)} className="space-y-4">
+                <FormField
+                  control={loginForm.control}
+                  name="phone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>手机号</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="tel"
+                          placeholder="请输入手机号"
+                          data-testid="input-login-phone"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={loginForm.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>密码</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="password"
+                          placeholder="请输入密码"
+                          data-testid="input-login-password"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={loginMutation.isPending}
+                  data-testid="button-submit-login"
+                >
+                  {loginMutation.isPending ? '登录中...' : '登录'}
+                </Button>
+              </form>
+            </Form>
+          </TabsContent>
+
+          <TabsContent value="register" className="mt-4">
+            <Form {...registerForm}>
+              <form onSubmit={registerForm.handleSubmit(handleRegister)} className="space-y-4">
+                <FormField
+                  control={registerForm.control}
+                  name="phone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>手机号</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="tel"
+                          placeholder="请输入手机号"
+                          data-testid="input-register-phone"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={registerForm.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>密码</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="password"
+                          placeholder="至少6个字符"
+                          data-testid="input-register-password"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={registerForm.control}
+                  name="confirmPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>确认密码</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="password"
+                          placeholder="再次输入密码"
+                          data-testid="input-register-confirm-password"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={registerMutation.isPending}
+                  data-testid="button-submit-register"
+                >
+                  {registerMutation.isPending ? '注册中...' : '注册'}
+                </Button>
+              </form>
+            </Form>
+          </TabsContent>
+        </Tabs>
+      </DialogContent>
+    </Dialog>
+  );
+}
