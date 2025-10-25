@@ -116,11 +116,18 @@ export default function AdminDashboardPage() {
   });
 
   const popupAdForm = useForm({
-    resolver: zodResolver(insertPopupAdSchema),
+    resolver: zodResolver(insertPopupAdSchema.extend({
+      intervalMinutes: z.number().min(1).max(60),
+      displayDurationMinutes: z.number().min(1),
+    }).refine(data => data.displayDurationMinutes <= data.intervalMinutes, {
+      message: '停留时间不能超过轮询间隔',
+      path: ['displayDurationMinutes'],
+    })),
     defaultValues: {
       imageUrl: '',
       linkUrl: '',
       intervalMinutes: 10,
+      displayDurationMinutes: 5,
       isActive: true,
     },
   });
@@ -977,7 +984,7 @@ export default function AdminDashboardPage() {
                         name="intervalMinutes"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>弹窗间隔（分钟）</FormLabel>
+                            <FormLabel>轮询间隔（分钟）</FormLabel>
                             <FormControl>
                               <Input 
                                 type="number" 
@@ -990,7 +997,30 @@ export default function AdminDashboardPage() {
                               />
                             </FormControl>
                             <FormDescription>
-                              设置1-60分钟，用户每隔此时间会看到一次弹窗
+                              全局定时发送，比如10分钟=一小时6次
+                            </FormDescription>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={popupAdForm.control}
+                        name="displayDurationMinutes"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>停留时间（分钟）</FormLabel>
+                            <FormControl>
+                              <Input 
+                                type="number" 
+                                min="1" 
+                                placeholder="5" 
+                                data-testid="input-popupad-duration" 
+                                {...field}
+                                onChange={(e) => field.onChange(parseInt(e.target.value) || 5)}
+                              />
+                            </FormControl>
+                            <FormDescription>
+                              弹窗自动消失时间，不能超过轮询间隔
                             </FormDescription>
                             <FormMessage />
                           </FormItem>
@@ -1027,7 +1057,10 @@ export default function AdminDashboardPage() {
                             状态: {popupAd.isActive ? '激活' : '未激活'}
                           </p>
                           <p className="text-sm text-muted-foreground">
-                            间隔: 每 {popupAd.intervalMinutes} 分钟
+                            轮询: 每 {popupAd.intervalMinutes} 分钟
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            停留: {popupAd.displayDurationMinutes} 分钟
                           </p>
                         </div>
                         <Button

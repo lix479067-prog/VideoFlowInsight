@@ -4,8 +4,6 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { apiRequest } from '@/lib/queryClient';
 import type { PopupAd } from '@shared/schema';
 
-const LAST_POPUP_KEY = 'last_popup_time';
-
 export default function PopupAdDialog() {
   const [showPopup, setShowPopup] = useState(false);
 
@@ -18,36 +16,41 @@ export default function PopupAdDialog() {
     if (!popupAd) return;
 
     const intervalMs = popupAd.intervalMinutes * 60 * 1000;
+    const displayDurationMs = popupAd.displayDurationMinutes * 60 * 1000;
 
-    // 检查是否应该显示弹窗
-    const checkAndShowPopup = () => {
-      const lastPopupTime = localStorage.getItem(LAST_POPUP_KEY);
+    // 计算下一个弹窗时刻（全局整点时间）
+    const getNextPopupTime = () => {
       const now = Date.now();
+      // 找到下一个整点时刻（基于intervalMinutes）
+      const remainder = now % intervalMs;
+      return now + (intervalMs - remainder);
+    };
 
-      if (!lastPopupTime) {
-        // 第一次访问，立即显示
-        setShowPopup(true);
-        localStorage.setItem(LAST_POPUP_KEY, now.toString());
-        return;
-      }
+    // 检查是否到达弹窗时刻
+    const checkPopupTime = () => {
+      const now = Date.now();
+      const nextTime = getNextPopupTime();
+      const timeUntilNext = nextTime - now;
 
-      const elapsed = now - parseInt(lastPopupTime, 10);
-      
-      if (elapsed >= intervalMs) {
-        // 超过间隔时间，显示弹窗
+      // 如果距离下一次弹窗时间小于1分钟，说明即将到达，显示弹窗
+      if (timeUntilNext <= 60 * 1000 && !showPopup) {
         setShowPopup(true);
-        localStorage.setItem(LAST_POPUP_KEY, now.toString());
+        
+        // 设置自动关闭定时器
+        setTimeout(() => {
+          setShowPopup(false);
+        }, displayDurationMs);
       }
     };
 
-    // 首次检查
-    checkAndShowPopup();
-
-    // 设置定时器，每分钟检查一次
-    const interval = setInterval(checkAndShowPopup, 60 * 1000);
+    // 每分钟检查一次
+    const interval = setInterval(checkPopupTime, 60 * 1000);
+    
+    // 立即检查一次
+    checkPopupTime();
 
     return () => clearInterval(interval);
-  }, [popupAd]);
+  }, [popupAd, showPopup]);
 
   const handleClick = async () => {
     if (!popupAd) return;
@@ -66,18 +69,16 @@ export default function PopupAdDialog() {
     }
   };
 
-  const handleClose = () => {
-    setShowPopup(false);
-  };
-
   if (!popupAd || !showPopup) {
     return null;
   }
 
   return (
-    <Dialog open={showPopup} onOpenChange={handleClose}>
+    <Dialog open={showPopup} onOpenChange={() => {}}>
       <DialogContent 
         className="max-w-2xl p-0 gap-0 overflow-hidden"
+        onPointerDownOutside={(e) => e.preventDefault()}
+        onInteractOutside={(e) => e.preventDefault()}
         data-testid="dialog-popup-ad"
       >
         <button
