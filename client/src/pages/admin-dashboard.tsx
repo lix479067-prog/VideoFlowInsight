@@ -129,7 +129,9 @@ export default function AdminDashboardPage() {
       return await apiRequest('POST', '/api/admin/videos', data);
     },
     onSuccess: () => {
+      // 刷新管理端和用户端缓存
       queryClient.invalidateQueries({ queryKey: ['/api/admin/videos'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/videos'] });
       toast({ title: '视频添加成功' });
       setVideoDialogOpen(false);
       videoForm.reset();
@@ -142,7 +144,9 @@ export default function AdminDashboardPage() {
       return await apiRequest('PUT', `/api/admin/videos/${id}`, data);
     },
     onSuccess: () => {
+      // 刷新管理端和用户端缓存
       queryClient.invalidateQueries({ queryKey: ['/api/admin/videos'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/videos'] });
       toast({ title: '视频更新成功' });
       setVideoDialogOpen(false);
       videoForm.reset();
@@ -155,7 +159,9 @@ export default function AdminDashboardPage() {
       return await apiRequest('DELETE', `/api/admin/videos/${id}`, {});
     },
     onSuccess: () => {
+      // 刷新管理端和用户端缓存
       queryClient.invalidateQueries({ queryKey: ['/api/admin/videos'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/videos'] });
       toast({ title: '视频删除成功' });
     },
   });
@@ -187,7 +193,9 @@ export default function AdminDashboardPage() {
       return await apiRequest('POST', '/api/admin/banners', data);
     },
     onSuccess: () => {
+      // 刷新管理端和用户端缓存
       queryClient.invalidateQueries({ queryKey: ['/api/admin/banners'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/banners'] });
       toast({ title: '横幅添加成功' });
       setBannerDialogOpen(false);
       bannerForm.reset();
@@ -199,7 +207,9 @@ export default function AdminDashboardPage() {
       return await apiRequest('DELETE', `/api/admin/banners/${id}`, {});
     },
     onSuccess: () => {
+      // 刷新管理端和用户端缓存
       queryClient.invalidateQueries({ queryKey: ['/api/admin/banners'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/banners'] });
       toast({ title: '横幅删除成功' });
     },
   });
@@ -209,7 +219,9 @@ export default function AdminDashboardPage() {
       return await apiRequest('POST', '/api/admin/popup-ads', data);
     },
     onSuccess: () => {
+      // 刷新管理端和用户端缓存
       queryClient.invalidateQueries({ queryKey: ['/api/admin/popup-ads'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/popup-ads'] });
       toast({ title: '弹窗广告添加成功' });
       setPopupAdDialogOpen(false);
       popupAdForm.reset();
@@ -221,7 +233,9 @@ export default function AdminDashboardPage() {
       return await apiRequest('DELETE', `/api/admin/popup-ads/${id}`, {});
     },
     onSuccess: () => {
+      // 刷新管理端和用户端缓存
       queryClient.invalidateQueries({ queryKey: ['/api/admin/popup-ads'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/popup-ads'] });
       toast({ title: '弹窗广告删除成功' });
     },
   });
@@ -231,7 +245,9 @@ export default function AdminDashboardPage() {
       return await apiRequest('PATCH', `/api/admin/popup-ads/${id}/toggle`, { isActive });
     },
     onSuccess: () => {
+      // 刷新管理端和用户端缓存
       queryClient.invalidateQueries({ queryKey: ['/api/admin/popup-ads'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/popup-ads'] });
       toast({ title: '弹窗广告状态更新成功' });
     },
   });
