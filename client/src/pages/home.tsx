@@ -18,6 +18,13 @@ export default function HomePage() {
   const [selectedMainCategory, setSelectedMainCategory] = useState<string | null>(null);
   const [selectedSubCategory, setSelectedSubCategory] = useState<string>('all');
 
+  // 强制管理员跳转到后台
+  useEffect(() => {
+    if (!isLoading && isAdmin) {
+      setLocation('/admin');
+    }
+  }, [isAdmin, isLoading, setLocation]);
+
   // 强制用户登录 - 进入网站自动弹出登录窗口
   // 等待 AuthProvider 初始化完成后再判断
   useEffect(() => {
