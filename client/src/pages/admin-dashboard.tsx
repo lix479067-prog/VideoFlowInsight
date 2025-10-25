@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
 import { useForm } from 'react-hook-form';
@@ -92,7 +92,14 @@ export default function AdminDashboardPage() {
   });
 
   const siteTitleSetting = siteSettings.find(s => s.key === 'site_title');
-  const [siteTitle, setSiteTitle] = useState(siteTitleSetting?.value || '战神捶我捶我捶死我');
+  const [siteTitle, setSiteTitle] = useState('战神捶我捶我捶死我');
+
+  // 当设置加载完成后，更新state
+  useEffect(() => {
+    if (siteTitleSetting?.value) {
+      setSiteTitle(siteTitleSetting.value);
+    }
+  }, [siteTitleSetting]);
 
   const videoForm = useForm({
     resolver: zodResolver(videoFormSchema),

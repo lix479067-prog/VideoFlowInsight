@@ -9,7 +9,7 @@ import { formatDuration, formatViews } from '@/lib/utils';
 import { queryClient, apiRequest } from '@/lib/queryClient';
 import { LoginDialog } from '@/components/login-dialog';
 import { ThemeToggle } from '@/components/theme-toggle';
-import type { Category, Video, Banner } from '@shared/schema';
+import type { Category, Video, Banner, SiteSetting } from '@shared/schema';
 
 export default function HomePage() {
   const [, setLocation] = useLocation();
@@ -24,6 +24,15 @@ export default function HomePage() {
       setLoginDialogOpen(true);
     }
   }, [user]);
+
+  // 获取网站标题设置
+  const { data: siteTitleSetting } = useQuery<SiteSetting>({
+    queryKey: ['/api/settings', 'site_title'],
+    staleTime: Infinity,
+    gcTime: 1000 * 60 * 60 * 24, // 24小时
+  });
+
+  const siteTitle = siteTitleSetting?.value || '战神捶我捶我捶死我';
 
   // 获取主分类
   const { data: mainCategories = [] } = useQuery<Category[]>({
@@ -93,12 +102,46 @@ export default function HomePage() {
 
   const currentMainCategory = mainCategories.find(c => c.id === selectedMainCategory);
 
+  // 根据文本长度自适应字体大小和字间距
+  const getTitleStyle = (title: string) => {
+    const length = title.length;
+    
+    // 移动端和桌面端不同的字体大小
+    if (length <= 4) {
+      return {
+        fontSize: 'clamp(1.125rem, 4vw, 1.25rem)', // 18px-20px
+        letterSpacing: '0.15em', // 较宽的字间距
+      };
+    } else if (length <= 7) {
+      return {
+        fontSize: 'clamp(1rem, 3.5vw, 1.125rem)', // 16px-18px
+        letterSpacing: '0.1em', // 适中的字间距
+      };
+    } else if (length <= 10) {
+      return {
+        fontSize: 'clamp(0.875rem, 3vw, 1rem)', // 14px-16px
+        letterSpacing: '0.05em', // 紧凑的字间距
+      };
+    } else {
+      return {
+        fontSize: 'clamp(0.75rem, 2.5vw, 0.875rem)', // 12px-14px
+        letterSpacing: '0.025em', // 很紧凑的字间距
+      };
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background pb-20">
       {/* Header */}
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur">
         <div className="flex h-14 items-center justify-between px-4">
-          <h1 className="text-lg font-semibold tracking-widest">战神操我操我操死我</h1>
+          <h1 
+            className="font-semibold transition-all"
+            style={getTitleStyle(siteTitle)}
+            data-testid="text-site-title"
+          >
+            {siteTitle}
+          </h1>
           <div className="flex items-center gap-2">
             <ThemeToggle />
             {user ? (
