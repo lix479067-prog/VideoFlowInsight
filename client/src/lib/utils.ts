@@ -28,6 +28,13 @@ export function getVideoEmbedUrl(url: string): string {
   return url;
 }
 
+// 判断是否为直接视频文件
+export function isDirectVideoFile(url: string): boolean {
+  const videoExtensions = ['.mp4', '.webm', '.ogg', '.m3u8', '.flv', '.avi', '.mov'];
+  const urlLower = url.toLowerCase();
+  return videoExtensions.some(ext => urlLower.includes(ext));
+}
+
 export function formatDuration(duration?: string | null): string {
   if (!duration) return '';
   return duration;
