@@ -37,7 +37,7 @@ interface LoginDialogProps {
 }
 
 export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
-  const [activeTab, setActiveTab] = useState<'login' | 'register'>('register');
+  const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
   const { toast } = useToast();
   const { login } = useAuth();
 
@@ -110,20 +110,20 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
-        <DialogHeader>
-          <DialogTitle>欢迎来到视频网站</DialogTitle>
-          <DialogDescription>
+        <DialogHeader className="text-left">
+          <DialogTitle className="text-xl">欢迎来到视频网站</DialogTitle>
+          <DialogDescription className="text-left">
             请先登录或注册账号以继续浏览
           </DialogDescription>
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'login' | 'register')}>
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="login" data-testid="tab-login">登录</TabsTrigger>
-            <TabsTrigger value="register" data-testid="tab-register">注册</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-2 gap-2">
+            <TabsTrigger value="login" data-testid="tab-login" className="text-lg font-bold tracking-wider">登录</TabsTrigger>
+            <TabsTrigger value="register" data-testid="tab-register" className="text-lg font-bold tracking-wider">注册</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="login" className="mt-4">
+          <TabsContent value="login" className="mt-6">
             <Form {...loginForm}>
               <form onSubmit={loginForm.handleSubmit(handleLogin)} className="space-y-4">
                 <FormField
@@ -174,7 +174,7 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
             </Form>
           </TabsContent>
 
-          <TabsContent value="register" className="mt-4">
+          <TabsContent value="register" className="mt-6">
             <Form {...registerForm}>
               <form onSubmit={registerForm.handleSubmit(handleRegister)} className="space-y-4">
                 <FormField
