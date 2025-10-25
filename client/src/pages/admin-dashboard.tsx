@@ -56,6 +56,9 @@ export default function AdminDashboardPage() {
   const [bannerDialogOpen, setBannerDialogOpen] = useState(false);
   const [popupAdDialogOpen, setPopupAdDialogOpen] = useState(false);
   const [editingVideo, setEditingVideo] = useState<Video | null>(null);
+  const [selectedMainCategoryId, setSelectedMainCategoryId] = useState<string>('');
+  const [newSubcategoryName, setNewSubcategoryName] = useState<string>('');
+  const [showNewSubcategoryInput, setShowNewSubcategoryInput] = useState(false);
 
   const { data: videos = [] } = useQuery<Video[]>({
     queryKey: ['/api/admin/videos'],
@@ -234,6 +237,17 @@ export default function AdminDashboardPage() {
 
   const handleEditVideo = (video: Video) => {
     setEditingVideo(video);
+    
+    // 获取视频的二级分类和一级分类
+    const subCategory = categories.find(c => c.id === video.categoryId);
+    const mainCategoryId = subCategory?.parentId || '';
+    
+    // 设置一级分类
+    setSelectedMainCategoryId(mainCategoryId);
+    setShowNewSubcategoryInput(false);
+    setNewSubcategoryName('');
+    
+    // 设置表单值
     videoForm.reset({
       title: video.title,
       videoUrl: video.videoUrl,
@@ -241,16 +255,50 @@ export default function AdminDashboardPage() {
       categoryId: video.categoryId,
       duration: video.duration || '',
     });
+    
     setVideoDialogOpen(true);
   };
 
-  const handleVideoSubmit = (data: z.infer<typeof videoFormSchema>) => {
-    if (editingVideo) {
-      updateVideoMutation.mutate({ id: editingVideo.id, data });
+  const handleVideoSubmit = async (data: z.infer<typeof videoFormSchema>) => {
+    // 如果选择了"创建新分类"选项
+    if (data.categoryId === '__create_new__' && showNewSubcategoryInput && newSubcategoryName && selectedMainCategoryId) {
+      // 先创建新的二级分类
+      try {
+        const newCategory = await apiRequest<Category>('POST', '/api/admin/categories', {
+          name: newSubcategoryName,
+          slug: newSubcategoryName.toLowerCase().replace(/\s+/g, '-'),
+          parentId: selectedMainCategoryId,
+          order: 0,
+        });
+        
+        // 使用新创建的分类ID
+        const videoData = { ...data, categoryId: newCategory.id };
+        
+        if (editingVideo) {
+          updateVideoMutation.mutate({ id: editingVideo.id, data: videoData });
+        } else {
+          createVideoMutation.mutate(videoData);
+        }
+        
+        // 清理状态
+        setNewSubcategoryName('');
+        setShowNewSubcategoryInput(false);
+        queryClient.invalidateQueries({ queryKey: ['/api/categories'] });
+      } catch (error) {
+        toast({ title: '创建分类失败', variant: 'destructive' });
+        return;
+      }
     } else {
-      createVideoMutation.mutate(data);
+      if (editingVideo) {
+        updateVideoMutation.mutate({ id: editingVideo.id, data });
+      } else {
+        createVideoMutation.mutate(data);
+      }
     }
   };
+
+  // 获取当前选中一级分类下的二级分类
+  const subcategories = categories.filter(c => c.parentId === selectedMainCategoryId);
 
   const uniqueIPs = new Set(analytics.map(a => a.ipAddress)).size;
   const totalVisits = analytics.length;
@@ -338,12 +386,26 @@ export default function AdminDashboardPage() {
               <Dialog open={videoDialogOpen} onOpenChange={(open) => {
                 setVideoDialogOpen(open);
                 if (!open) {
+                  // 关闭时重置所有状态
                   setEditingVideo(null);
+                  setSelectedMainCategoryId('');
+                  setNewSubcategoryName('');
+                  setShowNewSubcategoryInput(false);
                   videoForm.reset();
                 }
               }}>
                 <DialogTrigger asChild>
-                  <Button data-testid="button-add-video">
+                  <Button 
+                    data-testid="button-add-video"
+                    onClick={() => {
+                      // 打开添加视频对话框时重置状态
+                      setEditingVideo(null);
+                      setSelectedMainCategoryId('');
+                      setNewSubcategoryName('');
+                      setShowNewSubcategoryInput(false);
+                      videoForm.reset();
+                    }}
+                  >
                     <Plus className="h-4 w-4 mr-2" />
                     添加视频
                   </Button>
@@ -396,30 +458,82 @@ export default function AdminDashboardPage() {
                           </FormItem>
                         )}
                       />
-                      <FormField
-                        control={videoForm.control}
-                        name="categoryId"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>分类</FormLabel>
-                            <Select onValueChange={field.onChange} value={field.value}>
-                              <FormControl>
-                                <SelectTrigger data-testid="select-category">
-                                  <SelectValue placeholder="选择分类" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {categories.map((cat) => (
-                                  <SelectItem key={cat.id} value={cat.id}>
-                                    {cat.name}
+                      {/* 第一步：选择一级分类 */}
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium">第一步：选择一级分类</label>
+                        <Select 
+                          onValueChange={(value) => {
+                            setSelectedMainCategoryId(value);
+                            setShowNewSubcategoryInput(false);
+                            videoForm.setValue('categoryId', '');
+                          }} 
+                          value={selectedMainCategoryId}
+                        >
+                          <SelectTrigger data-testid="select-main-category">
+                            <SelectValue placeholder="请选择一级分类（日韩/欧美/国产）" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {mainCategories.map((cat) => (
+                              <SelectItem key={cat.id} value={cat.id}>
+                                {cat.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      {/* 第二步：选择或创建二级分类 */}
+                      {selectedMainCategoryId && (
+                        <FormField
+                          control={videoForm.control}
+                          name="categoryId"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>第二步：选择二级分类</FormLabel>
+                              <Select 
+                                onValueChange={(value) => {
+                                  field.onChange(value);
+                                  setShowNewSubcategoryInput(value === '__create_new__');
+                                }} 
+                                value={field.value}
+                              >
+                                <FormControl>
+                                  <SelectTrigger data-testid="select-subcategory">
+                                    <SelectValue placeholder="选择二级分类" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {subcategories.map((cat) => (
+                                    <SelectItem key={cat.id} value={cat.id}>
+                                      {cat.name}
+                                    </SelectItem>
+                                  ))}
+                                  <SelectItem value="__create_new__">
+                                    ➕ 创建新的二级分类...
                                   </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      )}
+
+                      {/* 创建新二级分类的输入框 */}
+                      {showNewSubcategoryInput && (
+                        <div className="space-y-2">
+                          <label className="text-sm font-medium">新二级分类名称</label>
+                          <Input
+                            placeholder="例如：韩国、日本、泰国"
+                            value={newSubcategoryName}
+                            onChange={(e) => setNewSubcategoryName(e.target.value)}
+                            data-testid="input-new-subcategory"
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            将自动创建到「{mainCategories.find(c => c.id === selectedMainCategoryId)?.name}」分类下
+                          </p>
+                        </div>
+                      )}
                       <FormField
                         control={videoForm.control}
                         name="duration"
@@ -452,41 +566,64 @@ export default function AdminDashboardPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>标题</TableHead>
-                    <TableHead>分类</TableHead>
+                    <TableHead>一级分类</TableHead>
+                    <TableHead>二级分类</TableHead>
                     <TableHead>观看次数</TableHead>
                     <TableHead className="text-right">操作</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {videos.map((video) => (
-                    <TableRow key={video.id}>
-                      <TableCell className="font-medium">{video.title}</TableCell>
-                      <TableCell>
-                        {categories.find(c => c.id === video.categoryId)?.name}
-                      </TableCell>
-                      <TableCell>{video.views}</TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleEditVideo(video)}
-                            data-testid={`button-edit-${video.id}`}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => deleteVideoMutation.mutate(video.id)}
-                            data-testid={`button-delete-${video.id}`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
+                  {videos.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+                        暂无视频，点击上方"添加视频"按钮开始添加
                       </TableCell>
                     </TableRow>
-                  ))}
+                  ) : (
+                    videos.map((video) => {
+                      const subCategory = categories.find(c => c.id === video.categoryId);
+                      const mainCategory = subCategory ? mainCategories.find(c => c.id === subCategory.parentId) : null;
+                      
+                      return (
+                        <TableRow key={video.id}>
+                          <TableCell className="font-medium max-w-xs truncate" title={video.title}>
+                            {video.title}
+                          </TableCell>
+                          <TableCell>
+                            <span className="inline-flex items-center px-2 py-1 rounded-md bg-primary/10 text-primary text-sm">
+                              {mainCategory?.name || '-'}
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            <span className="inline-flex items-center px-2 py-1 rounded-md bg-secondary text-secondary-foreground text-sm">
+                              {subCategory?.name || '-'}
+                            </span>
+                          </TableCell>
+                          <TableCell>{video.views}</TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-2">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleEditVideo(video)}
+                                data-testid={`button-edit-${video.id}`}
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => deleteVideoMutation.mutate(video.id)}
+                                data-testid={`button-delete-${video.id}`}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
+                  )}
                 </TableBody>
               </Table>
             </Card>
