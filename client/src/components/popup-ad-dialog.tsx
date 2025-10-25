@@ -3,31 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { apiRequest } from '@/lib/queryClient';
+import { useAuth } from '@/lib/auth';
 import type { PopupAd } from '@shared/schema';
 
-const TRACKING_COOKIE_NAME = 'popup_ad_timer';
-const TRIGGER_TIME = 10 * 60 * 1000; // 10 minutes in milliseconds
-
-// Cookie utilities
-function getCookie(name: string): string | null {
-  const value = `; ${document.cookie}`;
-  const parts = value.split(`; ${name}=`);
-  if (parts.length === 2) return parts.pop()?.split(';').shift() || null;
-  return null;
-}
-
-function setCookie(name: string, value: string, days: number = 365) {
-  const expires = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
-  document.cookie = `${name}=${value}; expires=${expires.toUTCString()}; path=/`;
-}
-
-function deleteCookie(name: string) {
-  document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/`;
-}
+const POPUP_DELAY_MS = 5 * 60 * 1000; // 5分钟
 
 export default function PopupAdDialog() {
   const [showPopup, setShowPopup] = useState(false);
-  const [elapsedTime, setElapsedTime] = useState(0);
+  const { user } = useAuth();
 
   // Fetch active popup ad
   const { data: popupAd } = useQuery<PopupAd | null>({
@@ -35,32 +18,27 @@ export default function PopupAdDialog() {
   });
 
   useEffect(() => {
-    if (!popupAd) return;
+    if (!popupAd || !user?.lastLoginAt) return;
 
-    // Initialize timer from cookie or start fresh
-    const savedStartTime = getCookie(TRACKING_COOKIE_NAME);
-    const startTime = savedStartTime 
-      ? parseInt(savedStartTime, 10) 
-      : Date.now();
+    // 计算登录后经过的时间
+    const loginTime = new Date(user.lastLoginAt).getTime();
+    const now = Date.now();
+    const elapsed = now - loginTime;
 
-    // If this is a new session, save the start time
-    if (!savedStartTime) {
-      setCookie(TRACKING_COOKIE_NAME, startTime.toString());
+    // 如果已经超过5分钟，立即显示
+    if (elapsed >= POPUP_DELAY_MS) {
+      setShowPopup(true);
+      return;
     }
 
-    // Update elapsed time every second
-    const interval = setInterval(() => {
-      const currentElapsed = Date.now() - startTime;
-      setElapsedTime(currentElapsed);
+    // 否则，设置定时器在5分钟后显示
+    const remainingTime = POPUP_DELAY_MS - elapsed;
+    const timer = setTimeout(() => {
+      setShowPopup(true);
+    }, remainingTime);
 
-      // Show popup when time is reached
-      if (currentElapsed >= TRIGGER_TIME && !showPopup) {
-        setShowPopup(true);
-      }
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [popupAd, showPopup]);
+    return () => clearTimeout(timer);
+  }, [popupAd, user]);
 
   const handleClick = async () => {
     if (!popupAd) return;
@@ -69,16 +47,11 @@ export default function PopupAdDialog() {
       // Track click
       await apiRequest('POST', `/api/popup-ads/${popupAd.id}/click`, {});
 
-      // Reset cookie - user has to spend another 10 minutes
-      deleteCookie(TRACKING_COOKIE_NAME);
-      setCookie(TRACKING_COOKIE_NAME, Date.now().toString());
-
       // Open link in new tab
       window.open(popupAd.linkUrl, '_blank');
 
       // Close popup
       setShowPopup(false);
-      setElapsedTime(0);
     } catch (error) {
       console.error('Failed to track popup ad click:', error);
     }

@@ -126,6 +126,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: "用户名或密码错误" });
       }
 
+      // 更新最新登录时间
+      await storage.updateUserLastLogin(user.id);
+
       // Generate JWT token
       const token = jwt.sign(
         { id: user.id, username: user.username, isAdmin: user.isAdmin },
@@ -134,7 +137,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
 
       const { password: _, ...userWithoutPassword } = user;
-      res.json({ user: userWithoutPassword, token });
+      res.json({ user: { ...userWithoutPassword, lastLoginAt: new Date() }, token });
     } catch (error: any) {
       res.status(400).json({ error: error.message });
     }
