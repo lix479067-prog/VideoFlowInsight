@@ -106,6 +106,7 @@ export const popupAds = pgTable("popup_ads", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   imageUrl: text("image_url").notNull(),
   linkUrl: text("link_url").notNull(),
+  intervalMinutes: integer("interval_minutes").notNull().default(10), // 弹窗间隔（分钟）
   clicks: integer("clicks").notNull().default(0),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),

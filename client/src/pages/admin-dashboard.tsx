@@ -18,7 +18,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -120,6 +120,7 @@ export default function AdminDashboardPage() {
     defaultValues: {
       imageUrl: '',
       linkUrl: '',
+      intervalMinutes: 10,
       isActive: true,
     },
   });
@@ -940,7 +941,7 @@ export default function AdminDashboardPage() {
                   <DialogHeader>
                     <DialogTitle>添加新弹窗广告</DialogTitle>
                     <DialogDescription>
-                      用户浏览10分钟后将自动弹出该广告
+                      设置弹窗间隔时间，所有在线用户将定时收到弹窗
                     </DialogDescription>
                   </DialogHeader>
                   <Form {...popupAdForm}>
@@ -967,6 +968,30 @@ export default function AdminDashboardPage() {
                             <FormControl>
                               <Input placeholder="https://..." data-testid="input-popupad-link" {...field} />
                             </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={popupAdForm.control}
+                        name="intervalMinutes"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>弹窗间隔（分钟）</FormLabel>
+                            <FormControl>
+                              <Input 
+                                type="number" 
+                                min="1" 
+                                max="60" 
+                                placeholder="10" 
+                                data-testid="input-popupad-interval" 
+                                {...field}
+                                onChange={(e) => field.onChange(parseInt(e.target.value) || 10)}
+                              />
+                            </FormControl>
+                            <FormDescription>
+                              设置1-60分钟，用户每隔此时间会看到一次弹窗
+                            </FormDescription>
                             <FormMessage />
                           </FormItem>
                         )}
@@ -1000,6 +1025,9 @@ export default function AdminDashboardPage() {
                           <p className="text-sm text-muted-foreground">点击量: {popupAd.clicks}</p>
                           <p className="text-sm text-muted-foreground">
                             状态: {popupAd.isActive ? '激活' : '未激活'}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            间隔: 每 {popupAd.intervalMinutes} 分钟
                           </p>
                         </div>
                         <Button
