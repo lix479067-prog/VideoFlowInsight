@@ -412,6 +412,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== Site Settings Routes =====
+  
+  // Get single site setting (public)
+  app.get("/api/settings/:key", async (req: Request, res: Response) => {
+    try {
+      const setting = await storage.getSiteSetting(req.params.key);
+      if (!setting) {
+        return res.status(404).json({ error: "设置不存在" });
+      }
+      res.json(setting);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get all site settings (public)
+  app.get("/api/settings", async (req: Request, res: Response) => {
+    try {
+      const settings = await storage.getAllSiteSettings();
+      res.json(settings);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Admin: Update site setting
+  app.put("/api/admin/settings", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { key, value } = req.body;
+      if (!key || !value) {
+        return res.status(400).json({ error: "key和value都是必填项" });
+      }
+      const setting = await storage.updateSiteSetting(key, value);
+      res.json(setting);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
