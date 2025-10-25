@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useRoute, useLocation } from 'wouter';
-import { ArrowLeft, Eye } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { VideoPlayer } from '@/components/video-player';
-import { getVideoEmbedUrl, isDirectVideoFile, formatViews } from '@/lib/utils';
+import { getVideoEmbedUrl, isDirectVideoFile } from '@/lib/utils';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { useAuth } from '@/lib/auth';
 import type { Video } from '@shared/schema';
@@ -124,16 +124,10 @@ export default function VideoPage() {
 
         {/* Video Info */}
         <Card className="p-4">
-          <h2 className="text-xl font-semibold mb-3">{video.title}</h2>
-          <div className="flex items-center gap-4 text-sm text-muted-foreground">
-            <span className="flex items-center gap-1">
-              <Eye className="h-4 w-4" />
-              {formatViews(video.views)} 次观看
-            </span>
-            {video.duration && (
-              <span>时长: {video.duration}</span>
-            )}
-          </div>
+          <h2 className="text-xl font-semibold">{video.title}</h2>
+          {video.duration && (
+            <p className="text-sm text-muted-foreground mt-2">时长: {video.duration}</p>
+          )}
         </Card>
       </div>
     </div>
