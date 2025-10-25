@@ -4,7 +4,8 @@ import { useRoute, useLocation } from 'wouter';
 import { ArrowLeft, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { getVideoEmbedUrl, formatViews } from '@/lib/utils';
+import { VideoPlayer } from '@/components/video-player';
+import { getVideoEmbedUrl, isDirectVideoFile, formatViews } from '@/lib/utils';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import type { Video } from '@shared/schema';
 
@@ -47,18 +48,27 @@ export default function VideoPage() {
   }
 
   const embedUrl = getVideoEmbedUrl(video.videoUrl);
+  const isDirect = isDirectVideoFile(video.videoUrl);
 
   // 嵌入模式：只显示视频播放器
   if (isEmbedMode) {
     return (
       <div className="w-full h-screen bg-black">
-        <iframe
-          src={embedUrl}
-          className="w-full h-full border-0"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowFullScreen
-          data-testid="video-player-embed"
-        />
+        {isDirect ? (
+          <VideoPlayer
+            src={embedUrl}
+            className="w-full h-full"
+            autoPlay={true}
+          />
+        ) : (
+          <iframe
+            src={embedUrl}
+            className="w-full h-full border-0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+            data-testid="video-player-embed"
+          />
+        )}
       </div>
     );
   }
@@ -85,13 +95,21 @@ export default function VideoPage() {
         {/* Video Player */}
         <Card className="overflow-hidden mb-4">
           <div className="relative w-full aspect-video bg-black">
-            <iframe
-              src={embedUrl}
-              className="absolute inset-0 w-full h-full"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-              data-testid="video-player"
-            />
+            {isDirect ? (
+              <VideoPlayer
+                src={embedUrl}
+                className="absolute inset-0 w-full h-full"
+                autoPlay={true}
+              />
+            ) : (
+              <iframe
+                src={embedUrl}
+                className="absolute inset-0 w-full h-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                data-testid="video-player"
+              />
+            )}
           </div>
         </Card>
 
