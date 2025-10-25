@@ -76,7 +76,7 @@ export default function PopupAdDialog() {
   return (
     <Dialog open={showPopup} onOpenChange={() => {}}>
       <DialogContent 
-        className="max-w-2xl p-0 gap-0 overflow-hidden"
+        className="max-w-[95vw] sm:max-w-2xl p-0 gap-0 overflow-hidden border-0"
         onPointerDownOutside={(e) => e.preventDefault()}
         onInteractOutside={(e) => e.preventDefault()}
         data-testid="dialog-popup-ad"
@@ -89,7 +89,7 @@ export default function PopupAdDialog() {
           <img
             src={popupAd.imageUrl}
             alt="广告"
-            className="w-full h-auto object-contain max-h-[80vh]"
+            className="w-full h-auto object-cover max-h-[85vh]"
           />
           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
         </button>
