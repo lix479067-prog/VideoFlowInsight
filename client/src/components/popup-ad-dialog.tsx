@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { VisuallyHidden } from '@/components/ui/visually-hidden';
 import { apiRequest } from '@/lib/queryClient';
 import type { PopupAd } from '@shared/schema';
 
@@ -138,16 +139,27 @@ export default function PopupAdDialog() {
       
       // 检查当前周期是否已被关闭
       if (state.dismissedCycles.includes(currentCycleId)) {
+        console.log('[弹窗广告] 当前周期已显示过，跳过', { currentCycleId });
         return; // 这个周期已经处理过了
       }
       
       const nextTime = getNextPopupTime();
       const timeUntilNext = nextTime - now;
 
+      console.log('[弹窗广告] 检查时间', {
+        now: new Date(now).toLocaleTimeString(),
+        intervalMinutes: intervalMs / 60000,
+        currentCycleId,
+        nextPopupTime: new Date(nextTime).toLocaleTimeString(),
+        timeUntilNext: Math.floor(timeUntilNext / 1000) + '秒',
+      });
+
       // 如果距离下一次弹窗时间小于1分钟，说明即将到达，显示弹窗
       if (timeUntilNext <= 60 * 1000) {
         // 计算当前应该显示哪个广告（轮播）
         const adIndex = currentCycleId % popupAds.length;
+        
+        console.log('[弹窗广告] 显示弹窗', { adIndex, cycleId: currentCycleId });
         
         setCurrentAdIndex(adIndex);
         setShowPopup(true);
@@ -226,6 +238,9 @@ export default function PopupAdDialog() {
         onInteractOutside={(e) => e.preventDefault()}
         data-testid="dialog-popup-ad"
       >
+        <VisuallyHidden>
+          <DialogTitle>弹窗广告</DialogTitle>
+        </VisuallyHidden>
         <button
           onClick={handleClick}
           className="relative block w-full cursor-pointer group"
