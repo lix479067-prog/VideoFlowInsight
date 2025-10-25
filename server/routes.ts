@@ -13,7 +13,7 @@ declare global {
     interface Request {
       user?: {
         id: string;
-        phone: string;
+        username: string;
         isAdmin: boolean;
       };
     }
@@ -50,7 +50,7 @@ async function requireAuth(req: Request, res: Response, next: NextFunction) {
 
     const decoded = jwt.verify(token, JWT_SECRET) as {
       id: string;
-      phone: string;
+      username: string;
       isAdmin: boolean;
     };
 
@@ -80,10 +80,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const data = insertUserSchema.parse(req.body);
       
-      // Check if phone already exists
-      const existingUser = await storage.getUserByPhone(data.phone);
+      // Check if username already exists
+      const existingUser = await storage.getUserByUsername(data.username);
       if (existingUser) {
-        return res.status(400).json({ error: "手机号已被注册" });
+        return res.status(400).json({ error: "用户名已被注册" });
       }
 
       // Hash password
@@ -98,7 +98,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Generate JWT token
       const token = jwt.sign(
-        { id: user.id, phone: user.phone, isAdmin: user.isAdmin },
+        { id: user.id, username: user.username, isAdmin: user.isAdmin },
         JWT_SECRET,
         { expiresIn: '30d' }
       );
@@ -114,21 +114,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Login
   app.post("/api/auth/login", async (req: Request, res: Response) => {
     try {
-      const { phone, password } = req.body;
+      const { username, password } = req.body;
 
-      const user = await storage.getUserByPhone(phone);
+      const user = await storage.getUserByUsername(username);
       if (!user) {
-        return res.status(401).json({ error: "手机号或密码错误" });
+        return res.status(401).json({ error: "用户名或密码错误" });
       }
 
       const validPassword = await bcrypt.compare(password, user.password);
       if (!validPassword) {
-        return res.status(401).json({ error: "手机号或密码错误" });
+        return res.status(401).json({ error: "用户名或密码错误" });
       }
 
       // Generate JWT token
       const token = jwt.sign(
-        { id: user.id, phone: user.phone, isAdmin: user.isAdmin },
+        { id: user.id, username: user.username, isAdmin: user.isAdmin },
         JWT_SECRET,
         { expiresIn: '30d' }
       );

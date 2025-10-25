@@ -15,7 +15,7 @@ import { Shield, ArrowLeft } from 'lucide-react';
 import type { User } from '@shared/schema';
 
 const loginSchema = z.object({
-  phone: z.string().min(11, '请输入有效的手机号'),
+  username: z.string().min(3, '用户名至少3个字符'),
   password: z.string().min(6, '密码至少6个字符'),
 });
 
@@ -34,7 +34,7 @@ export default function AdminLoginPage() {
   const form = useForm({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      phone: '',
+      username: '',
       password: '',
     },
   });
@@ -62,7 +62,7 @@ export default function AdminLoginPage() {
     onError: () => {
       toast({
         title: '登录失败',
-        description: '手机号或密码错误',
+        description: '用户名或密码错误',
         variant: 'destructive',
       });
     },
@@ -101,15 +101,15 @@ export default function AdminLoginPage() {
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                 <FormField
                   control={form.control}
-                  name="phone"
+                  name="username"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>手机号</FormLabel>
+                      <FormLabel>用户名</FormLabel>
                       <FormControl>
                         <Input
-                          type="tel"
-                          placeholder="请输入管理员手机号"
-                          data-testid="input-admin-phone"
+                          type="text"
+                          placeholder="请输入管理员用户名"
+                          data-testid="input-admin-username"
                           {...field}
                         />
                       </FormControl>

@@ -20,7 +20,7 @@ import { apiRequest } from '@/lib/queryClient';
 import type { User } from '@shared/schema';
 
 const loginSchema = z.object({
-  phone: z.string().min(11, '请输入有效的手机号'),
+  username: z.string().min(3, '用户名至少3个字符'),
   password: z.string().min(6, '密码至少6个字符'),
 });
 
@@ -44,7 +44,7 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
   const loginForm = useForm({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      phone: '',
+      username: '',
       password: '',
     },
   });
@@ -52,7 +52,7 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
   const registerForm = useForm({
     resolver: zodResolver(registerSchema),
     defaultValues: {
-      phone: '',
+      username: '',
       password: '',
       confirmPassword: '',
     },
@@ -71,7 +71,7 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
     onError: () => {
       toast({
         title: '登录失败',
-        description: '手机号或密码错误',
+        description: '用户名或密码错误',
         variant: 'destructive',
       });
     },
@@ -80,7 +80,7 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
   const registerMutation = useMutation({
     mutationFn: async (data: z.infer<typeof registerSchema>) => {
       return await apiRequest<{ user: User; token: string }>('POST', '/api/auth/register', {
-        phone: data.phone,
+        username: data.username,
         password: data.password,
       });
     },
@@ -93,7 +93,7 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
     onError: () => {
       toast({
         title: '注册失败',
-        description: '该手机号已被注册',
+        description: '该用户名已被注册',
         variant: 'destructive',
       });
     },
@@ -128,15 +128,15 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
               <form onSubmit={loginForm.handleSubmit(handleLogin)} className="space-y-4">
                 <FormField
                   control={loginForm.control}
-                  name="phone"
+                  name="username"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>手机号</FormLabel>
+                      <FormLabel>用户名</FormLabel>
                       <FormControl>
                         <Input
-                          type="tel"
-                          placeholder="请输入手机号"
-                          data-testid="input-login-phone"
+                          type="text"
+                          placeholder="请输入用户名"
+                          data-testid="input-login-username"
                           {...field}
                         />
                       </FormControl>
@@ -179,15 +179,15 @@ export function LoginDialog({ open, onOpenChange }: LoginDialogProps) {
               <form onSubmit={registerForm.handleSubmit(handleRegister)} className="space-y-4">
                 <FormField
                   control={registerForm.control}
-                  name="phone"
+                  name="username"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>手机号</FormLabel>
+                      <FormLabel>用户名</FormLabel>
                       <FormControl>
                         <Input
-                          type="tel"
-                          placeholder="请输入手机号"
-                          data-testid="input-register-phone"
+                          type="text"
+                          placeholder="请输入用户名"
+                          data-testid="input-register-username"
                           {...field}
                         />
                       </FormControl>
