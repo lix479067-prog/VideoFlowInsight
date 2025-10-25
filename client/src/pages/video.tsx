@@ -7,12 +7,21 @@ import { Card } from '@/components/ui/card';
 import { VideoPlayer } from '@/components/video-player';
 import { getVideoEmbedUrl, isDirectVideoFile, formatViews } from '@/lib/utils';
 import { apiRequest, queryClient } from '@/lib/queryClient';
+import { useAuth } from '@/lib/auth';
 import type { Video } from '@shared/schema';
 
 export default function VideoPage() {
   const [, params] = useRoute('/video/:id');
   const [, setLocation] = useLocation();
+  const { user } = useAuth();
   const videoId = params?.id;
+
+  // 未登录用户重定向到首页（首页会弹出登录对话框）
+  useEffect(() => {
+    if (!user) {
+      setLocation('/');
+    }
+  }, [user, setLocation]);
   
   // 检查是否为嵌入模式（只显示播放器）
   const searchParams = new URLSearchParams(window.location.search);

@@ -79,6 +79,11 @@ export default function HomePage() {
   };
 
   const handleVideoClick = (videoId: string) => {
+    // 未登录用户不能观看视频
+    if (!user) {
+      setLoginDialogOpen(true);
+      return;
+    }
     setLocation(`/video/${videoId}`);
   };
 
