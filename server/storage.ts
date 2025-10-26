@@ -476,6 +476,21 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  // 辅助函数：获取北京时间的时间点（UTC+8）
+  private getBeijingTime(date: Date = new Date()): Date {
+    const beijingOffset = 8 * 60; // 北京时间UTC+8（分钟）
+    const localOffset = date.getTimezoneOffset(); // 本地时区偏移（分钟）
+    return new Date(date.getTime() + (beijingOffset + localOffset) * 60 * 1000);
+  }
+
+  private getBeijingDayStart(date: Date = new Date()): Date {
+    const beijingTime = this.getBeijingTime(date);
+    beijingTime.setHours(0, 0, 0, 0);
+    // 转回UTC时间
+    const beijingOffset = 8 * 60;
+    return new Date(beijingTime.getTime() - beijingOffset * 60 * 1000);
+  }
+
   // Analytics
   async getAnalytics(): Promise<Analytics[]> {
     return await db.select().from(analytics).orderBy(desc(analytics.visitedAt)).limit(500);
@@ -484,14 +499,57 @@ export class DatabaseStorage implements IStorage {
   async getAnalyticsSummary(): Promise<{
     totalVisits: number;
     uniqueIPs: number;
+    todayVisits: number;
+    weekVisits: number;
+    monthVisits: number;
     recentRecords: Analytics[];
   }> {
+    // 计算北京时间的关键时间点
+    const now = new Date();
+    const todayStart = this.getBeijingDayStart(now); // 今天0点（北京时间）
+    
+    // 近7天开始时间（北京时间7天前的0点）
+    const weekStart = this.getBeijingDayStart(new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000));
+    
+    // 本月开始时间（北京时间本月1号0点）
+    const beijingNow = this.getBeijingTime(now);
+    const monthStartBeijing = new Date(beijingNow);
+    monthStartBeijing.setDate(1);
+    monthStartBeijing.setHours(0, 0, 0, 0);
+    const beijingOffset = 8 * 60;
+    const monthStart = new Date(monthStartBeijing.getTime() - beijingOffset * 60 * 1000);
+    
+    // 总统计
     const [summary] = await db
       .select({
         totalVisits: sql<number>`count(*)::int`,
         uniqueIPs: sql<number>`count(distinct ${analytics.ipAddress})::int`
       })
       .from(analytics);
+    
+    // 今日访问量
+    const [todaySummary] = await db
+      .select({
+        count: sql<number>`count(*)::int`
+      })
+      .from(analytics)
+      .where(gte(analytics.visitedAt, todayStart));
+    
+    // 近7日访问量
+    const [weekSummary] = await db
+      .select({
+        count: sql<number>`count(*)::int`
+      })
+      .from(analytics)
+      .where(gte(analytics.visitedAt, weekStart));
+    
+    // 本月访问量
+    const [monthSummary] = await db
+      .select({
+        count: sql<number>`count(*)::int`
+      })
+      .from(analytics)
+      .where(gte(analytics.visitedAt, monthStart));
     
     const recentRecords = await db
       .select()
@@ -502,6 +560,9 @@ export class DatabaseStorage implements IStorage {
     return {
       totalVisits: summary?.totalVisits || 0,
       uniqueIPs: summary?.uniqueIPs || 0,
+      todayVisits: todaySummary?.count || 0,
+      weekVisits: weekSummary?.count || 0,
+      monthVisits: monthSummary?.count || 0,
       recentRecords
     };
   }
