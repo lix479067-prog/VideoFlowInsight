@@ -373,8 +373,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Analytics
   app.get("/api/admin/analytics", requireAuth, requireAdmin, async (req: Request, res: Response) => {
     try {
-      const analytics = await storage.getAnalytics();
-      res.json(analytics);
+      const summary = await storage.getAnalyticsSummary();
+      res.json(summary);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

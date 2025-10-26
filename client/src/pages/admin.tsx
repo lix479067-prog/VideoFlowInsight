@@ -72,7 +72,11 @@ export default function AdminPage() {
     queryKey: ['/api/admin/banners'],
   });
 
-  const { data: analytics = [] } = useQuery<Analytics[]>({
+  const { data: analyticsSummary } = useQuery<{
+    totalVisits: number;
+    uniqueIPs: number;
+    recentRecords: Analytics[];
+  }>({
     queryKey: ['/api/admin/analytics'],
   });
 
@@ -205,8 +209,8 @@ export default function AdminPage() {
     }
   };
 
-  const uniqueIPs = new Set(analytics.map(a => a.ipAddress)).size;
-  const totalVisits = analytics.length;
+  const totalVisits = analyticsSummary?.totalVisits || 0;
+  const uniqueIPs = analyticsSummary?.uniqueIPs || 0;
   const totalBannerClicks = banners.reduce((sum, b) => sum + b.clicks, 0);
 
   return (
@@ -644,7 +648,7 @@ export default function AdminPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {analytics.slice(0, 50).map((record) => (
+                    {(analyticsSummary?.recentRecords || []).slice(0, 50).map((record: Analytics) => (
                       <TableRow key={record.id}>
                         <TableCell className="font-mono">{record.ipAddress}</TableCell>
                         <TableCell>{record.page || '/'}</TableCell>

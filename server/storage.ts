@@ -481,6 +481,31 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(analytics).orderBy(desc(analytics.visitedAt)).limit(500);
   }
 
+  async getAnalyticsSummary(): Promise<{
+    totalVisits: number;
+    uniqueIPs: number;
+    recentRecords: Analytics[];
+  }> {
+    const [summary] = await db
+      .select({
+        totalVisits: sql<number>`count(*)::int`,
+        uniqueIPs: sql<number>`count(distinct ${analytics.ipAddress})::int`
+      })
+      .from(analytics);
+    
+    const recentRecords = await db
+      .select()
+      .from(analytics)
+      .orderBy(desc(analytics.visitedAt))
+      .limit(100);
+    
+    return {
+      totalVisits: summary?.totalVisits || 0,
+      uniqueIPs: summary?.uniqueIPs || 0,
+      recentRecords
+    };
+  }
+
   async createAnalytics(insertAnalytics: InsertAnalytics): Promise<Analytics> {
     const [analytic] = await db
       .insert(analytics)
