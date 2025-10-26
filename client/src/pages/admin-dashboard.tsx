@@ -86,7 +86,11 @@ export default function AdminDashboardPage() {
     queryKey: ['/api/admin/banners'],
   });
 
-  const { data: analytics = [] } = useQuery<Analytics[]>({
+  const { data: analyticsSummary } = useQuery<{
+    totalVisits: number;
+    uniqueIPs: number;
+    recentRecords: Analytics[];
+  }>({
     queryKey: ['/api/admin/analytics'],
   });
 
@@ -502,33 +506,8 @@ export default function AdminDashboardPage() {
   // 获取当前选中一级分类下的二级分类
   const subcategories = categories.filter(c => c.parentId === selectedMainCategoryId);
 
-  // 6小时内同一IP只计算一次访问
-  const getUniqueVisits = () => {
-    // 按时间正序排序（最早的在前）
-    const sortedAnalytics = [...analytics].sort((a, b) => 
-      new Date(a.visitedAt).getTime() - new Date(b.visitedAt).getTime()
-    );
-    
-    const ipLastCounted = new Map<string, Date>();
-    let uniqueVisitCount = 0;
-    const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
-    
-    for (const record of sortedAnalytics) {
-      const visitTime = new Date(record.visitedAt);
-      const lastCountedTime = ipLastCounted.get(record.ipAddress);
-      
-      // 如果是第一次访问，或距离上次计数超过6小时，则计数
-      if (!lastCountedTime || (visitTime.getTime() - lastCountedTime.getTime()) >= SIX_HOURS_MS) {
-        uniqueVisitCount++;
-        ipLastCounted.set(record.ipAddress, visitTime);
-      }
-    }
-    
-    return uniqueVisitCount;
-  };
-  
-  const uniqueIPs = new Set(analytics.map(a => a.ipAddress)).size;
-  const totalVisits = getUniqueVisits();
+  const totalVisits = analyticsSummary?.totalVisits || 0;
+  const uniqueIPs = analyticsSummary?.uniqueIPs || 0;
   const totalBannerClicks = banners.reduce((sum, b) => sum + b.clicks, 0);
 
   return (
@@ -1431,7 +1410,7 @@ export default function AdminDashboardPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {analytics.slice(0, 50).map((record) => (
+                    {(analyticsSummary?.recentRecords || []).slice(0, 50).map((record: Analytics) => (
                       <TableRow key={record.id}>
                         <TableCell className="font-mono">{record.ipAddress}</TableCell>
                         <TableCell>{record.page || '/'}</TableCell>
