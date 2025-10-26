@@ -20,18 +20,37 @@ declare global {
   }
 }
 
-// Middleware to track IP analytics
+// Middleware to track IP analytics (6-hour deduplication)
 async function trackAnalytics(req: Request, res: Response, next: NextFunction) {
   try {
     const ipAddress = req.ip || req.connection.remoteAddress || 'unknown';
     const userAgent = req.headers['user-agent'];
     const page = req.path;
 
-    await storage.createAnalytics({
-      ipAddress,
-      userAgent,
-      page,
-    });
+    // 只统计页面访问，不统计 API 请求和静态资源
+    const shouldTrack = !page.startsWith('/api') && 
+                       !page.startsWith('/src') && 
+                       !page.startsWith('/@') &&
+                       !page.includes('.tsx') &&
+                       !page.includes('.ts') &&
+                       !page.includes('.png') &&
+                       !page.includes('.jpg') &&
+                       !page.includes('.css') &&
+                       !page.includes('.js');
+
+    if (shouldTrack) {
+      // 检查6小时内是否已有访问记录
+      const hasRecent = await storage.hasRecentVisit(ipAddress, 6);
+      
+      if (!hasRecent) {
+        // 6小时内没有访问过，记录新访问
+        await storage.createAnalytics({
+          ipAddress,
+          userAgent,
+          page,
+        });
+      }
+    }
   } catch (error) {
     console.error('Analytics tracking error:', error);
   }
