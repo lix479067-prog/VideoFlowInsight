@@ -239,7 +239,11 @@ export default function HomePage() {
           <img
             src={activeBanner.imageUrl}
             alt="广告横幅"
-            className="w-full h-auto object-contain"
+            className="w-full h-auto object-contain transition-opacity duration-300"
+            loading="eager"
+            decoding="async"
+            onLoad={(e) => e.currentTarget.classList.add('opacity-100')}
+            style={{ opacity: 0.3 }}
           />
         </div>
       )}
@@ -291,7 +295,11 @@ export default function HomePage() {
                     <img
                       src={video.thumbnailUrl}
                       alt={video.title}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover transition-opacity duration-300"
+                      loading="lazy"
+                      decoding="async"
+                      onLoad={(e) => e.currentTarget.classList.add('opacity-100')}
+                      style={{ opacity: 0.3 }}
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
