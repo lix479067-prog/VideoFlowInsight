@@ -89,6 +89,9 @@ export default function AdminDashboardPage() {
   const { data: analyticsSummary } = useQuery<{
     totalVisits: number;
     uniqueIPs: number;
+    todayVisits: number;
+    weekVisits: number;
+    monthVisits: number;
     recentRecords: Analytics[];
   }>({
     queryKey: ['/api/admin/analytics'],
@@ -506,6 +509,9 @@ export default function AdminDashboardPage() {
   // 获取当前选中一级分类下的二级分类
   const subcategories = categories.filter(c => c.parentId === selectedMainCategoryId);
 
+  const todayVisits = analyticsSummary?.todayVisits || 0;
+  const weekVisits = analyticsSummary?.weekVisits || 0;
+  const monthVisits = analyticsSummary?.monthVisits || 0;
   const totalVisits = analyticsSummary?.totalVisits || 0;
   const uniqueIPs = analyticsSummary?.uniqueIPs || 0;
   const totalBannerClicks = banners.reduce((sum, b) => sum + b.clicks, 0);
@@ -541,24 +547,49 @@ export default function AdminDashboardPage() {
       </header>
 
       <div className="mx-auto max-w-6xl p-4">
-        {/* Statistics Cards */}
+        {/* Statistics Cards - Day/Week/Month */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardDescription>今日访问量</CardDescription>
+              <CardTitle className="text-3xl" data-testid="text-today-visits">{todayVisits}</CardTitle>
+              <p className="text-xs text-muted-foreground mt-1">北京时间今天0点至现在</p>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-3">
+              <CardDescription>近7日访问量</CardDescription>
+              <CardTitle className="text-3xl" data-testid="text-week-visits">{weekVisits}</CardTitle>
+              <p className="text-xs text-muted-foreground mt-1">最近7天累计（含今天）</p>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-3">
+              <CardDescription>本月访问量</CardDescription>
+              <CardTitle className="text-3xl" data-testid="text-month-visits">{monthVisits}</CardTitle>
+              <p className="text-xs text-muted-foreground mt-1">本月1号至今天累计</p>
+            </CardHeader>
+          </Card>
+        </div>
+
+        {/* Additional Stats */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
           <Card>
             <CardHeader className="pb-3">
               <CardDescription>总访问量</CardDescription>
-              <CardTitle className="text-3xl">{totalVisits}</CardTitle>
+              <CardTitle className="text-2xl" data-testid="text-total-visits">{totalVisits}</CardTitle>
             </CardHeader>
           </Card>
           <Card>
             <CardHeader className="pb-3">
               <CardDescription>独立IP</CardDescription>
-              <CardTitle className="text-3xl">{uniqueIPs}</CardTitle>
+              <CardTitle className="text-2xl" data-testid="text-unique-ips">{uniqueIPs}</CardTitle>
             </CardHeader>
           </Card>
           <Card>
             <CardHeader className="pb-3">
               <CardDescription>广告点击量</CardDescription>
-              <CardTitle className="text-3xl">{totalBannerClicks}</CardTitle>
+              <CardTitle className="text-2xl" data-testid="text-banner-clicks">{totalBannerClicks}</CardTitle>
             </CardHeader>
           </Card>
         </div>
