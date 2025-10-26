@@ -23,7 +23,7 @@ import {
   type InsertSiteSetting,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, sql, inArray } from "drizzle-orm";
+import { eq, desc, sql, inArray, and, gte } from "drizzle-orm";
 import { CacheService, CacheKeys } from "./cache";
 
 export interface IStorage {
@@ -61,6 +61,7 @@ export interface IStorage {
   // Analytics
   getAnalytics(): Promise<Analytics[]>;
   createAnalytics(analytics: InsertAnalytics): Promise<Analytics>;
+  hasRecentVisit(ipAddress: string, hoursAgo: number): Promise<boolean>;
 
   // Popup Ads
   getPopupAds(): Promise<PopupAd[]>;
@@ -486,6 +487,23 @@ export class DatabaseStorage implements IStorage {
       .values(insertAnalytics)
       .returning();
     return analytic;
+  }
+
+  async hasRecentVisit(ipAddress: string, hoursAgo: number = 6): Promise<boolean> {
+    const cutoffTime = new Date(Date.now() - hoursAgo * 60 * 60 * 1000);
+    
+    const recentVisit = await db
+      .select()
+      .from(analytics)
+      .where(
+        and(
+          eq(analytics.ipAddress, ipAddress),
+          gte(analytics.visitedAt, cutoffTime)
+        )
+      )
+      .limit(1);
+    
+    return recentVisit.length > 0;
   }
 
   // Popup Ads
