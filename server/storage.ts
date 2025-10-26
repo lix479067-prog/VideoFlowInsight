@@ -514,34 +514,21 @@ export class DatabaseStorage implements IStorage {
     return analytic;
   }
 
-  async hasVisitToday(ipAddress: string): Promise<boolean> {
-    // 计算北京时间今天0点（UTC+8）
-    const now = new Date();
-    const beijingOffset = 8 * 60; // 北京时间UTC+8
-    const localOffset = now.getTimezoneOffset(); // 本地时区偏移（分钟）
+  async hasRecentVisit(ipAddress: string, hoursAgo: number = 6): Promise<boolean> {
+    const cutoffTime = new Date(Date.now() - hoursAgo * 60 * 60 * 1000);
     
-    // 转换为北京时间
-    const beijingTime = new Date(now.getTime() + (beijingOffset + localOffset) * 60 * 1000);
-    
-    // 北京时间今天0点
-    const todayStart = new Date(beijingTime);
-    todayStart.setHours(0, 0, 0, 0);
-    
-    // 转换回UTC时间
-    const todayStartUTC = new Date(todayStart.getTime() - beijingOffset * 60 * 1000);
-    
-    const todayVisit = await db
+    const recentVisit = await db
       .select()
       .from(analytics)
       .where(
         and(
           eq(analytics.ipAddress, ipAddress),
-          gte(analytics.visitedAt, todayStartUTC)
+          gte(analytics.visitedAt, cutoffTime)
         )
       )
       .limit(1);
     
-    return todayVisit.length > 0;
+    return recentVisit.length > 0;
   }
 
   // Popup Ads

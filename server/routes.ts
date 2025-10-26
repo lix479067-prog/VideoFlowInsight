@@ -40,11 +40,11 @@ async function trackAnalytics(req: Request, res: Response, next: NextFunction) {
                        !page.includes('.js');
 
     if (shouldTrack) {
-      // 检查今天（北京时间）是否已有访问记录
-      const hasToday = await storage.hasVisitToday(ipAddress);
+      // 检查6小时内是否已有访问记录
+      const hasRecent = await storage.hasRecentVisit(ipAddress, 6);
       
-      if (!hasToday) {
-        // 今天还没访问过，记录新访问
+      if (!hasRecent) {
+        // 6小时内没有访问过，记录新访问
         await storage.createAnalytics({
           ipAddress,
           userAgent,
