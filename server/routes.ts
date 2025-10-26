@@ -23,7 +23,8 @@ declare global {
 // Middleware to track IP analytics (6-hour deduplication)
 async function trackAnalytics(req: Request, res: Response, next: NextFunction) {
   try {
-    const ipAddress = req.ip || req.connection.remoteAddress || 'unknown';
+    // 获取真实IP（Express已配置trust proxy，会自动处理X-Forwarded-For）
+    const ipAddress = req.ip || 'unknown';
     const userAgent = req.headers['user-agent'];
     const page = req.path;
 
