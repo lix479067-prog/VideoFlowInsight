@@ -285,11 +285,13 @@ export default function PopupAdDialog() {
           <img
             src={popupAd.imageUrl}
             alt="广告"
-            className="w-full h-auto object-cover max-h-[85vh] transition-opacity duration-300"
+            className="w-full h-auto object-cover max-h-[85vh] transition-opacity duration-300 opacity-30"
             loading="eager"
             decoding="async"
-            onLoad={(e) => e.currentTarget.classList.add('opacity-100')}
-            style={{ opacity: 0.3 }}
+            onLoad={(e) => {
+              e.currentTarget.classList.remove('opacity-30');
+              e.currentTarget.classList.add('opacity-100');
+            }}
           />
           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
         </button>
