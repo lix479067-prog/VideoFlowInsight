@@ -66,8 +66,10 @@ export default function VideoPage() {
         {isDirect ? (
           <VideoPlayer
             src={embedUrl}
+            thumbnail={video.thumbnailUrl || undefined}
+            title={video.title}
             className="w-full h-full"
-            autoPlay={true}
+            autoPlay={false}
           />
         ) : (
           <iframe
@@ -107,8 +109,10 @@ export default function VideoPage() {
             {isDirect ? (
               <VideoPlayer
                 src={embedUrl}
+                thumbnail={video.thumbnailUrl || undefined}
+                title={video.title}
                 className="absolute inset-0 w-full h-full"
-                autoPlay={true}
+                autoPlay={false}
               />
             ) : (
               <iframe

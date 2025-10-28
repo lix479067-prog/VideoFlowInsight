@@ -38,6 +38,11 @@ Preferred communication style: Simple, everyday language.
 - Token-based authentication with Bearer tokens in request headers
 - Configurable site title with automatic font size and letter spacing adaptation (1-4 chars: 18-20px, 5-7 chars: 16-18px, 8-10 chars: 14-16px, 11+ chars: 12-14px)
 - Banner carousel system that automatically rotates multiple banners in a single position with configurable interval (default 10 seconds)
+- Manual video playback with thumbnail preview:
+  - Videos with thumbnails display thumbnail overlay with play button
+  - Users must click play button to load and start video playback
+  - Videos without thumbnails load immediately but don't auto-play
+  - Saves bandwidth and gives users control over playback initiation
 
 **Pagination & Performance Optimization**
 - Smart pagination system: 20 videos per page for optimal loading speed
