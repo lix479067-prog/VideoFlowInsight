@@ -17,6 +17,7 @@ import {
   Settings,
   ChevronDown,
   ChevronRight,
+  MoreVertical,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,6 +25,12 @@ import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   Dialog,
   DialogContent,
@@ -861,40 +868,155 @@ export default function AdminDashboardPage() {
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               {/* 左侧：一级分类列表 */}
               <Card className="md:col-span-1">
-                <CardHeader className="pb-3">
+                <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
                   <CardTitle className="text-base">一级分类</CardTitle>
+                  <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button size="sm" variant="outline" data-testid="button-add-main-category">
+                        <Plus className="h-3 w-3" />
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>添加一级分类</DialogTitle>
+                      </DialogHeader>
+                      <Form {...categoryForm}>
+                        <form onSubmit={categoryForm.handleSubmit((data) => {
+                          // 添加一级分类时 parentId 为 null
+                          createCategoryMutation.mutate({ ...data, parentId: null });
+                        })} className="space-y-4">
+                          <FormField
+                            control={categoryForm.control}
+                            name="name"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>分类名称</FormLabel>
+                                <FormControl>
+                                  <Input placeholder="例如：欧美、日韩、国产" data-testid="input-category-name" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <Button
+                            type="submit"
+                            className="w-full"
+                            disabled={createCategoryMutation.isPending}
+                            data-testid="button-submit-category"
+                          >
+                            添加
+                          </Button>
+                        </form>
+                      </Form>
+                    </DialogContent>
+                  </Dialog>
                 </CardHeader>
                 <CardContent className="space-y-1">
                   {mainCategories.map((mainCat) => (
-                    <Button
-                      key={mainCat.id}
-                      variant={currentVideoMainCategory === mainCat.id ? "default" : "ghost"}
-                      className="w-full justify-start"
-                      onClick={() => {
-                        setCurrentVideoMainCategory(mainCat.id);
-                        setExpandedSubcategories(new Set()); // 切换一级分类时清空展开状态
-                      }}
-                      data-testid={`button-main-category-${mainCat.id}`}
-                    >
-                      <FolderOpen className="h-4 w-4 mr-2" />
-                      {mainCat.name}
-                      <span className="ml-auto text-xs text-muted-foreground">
-                        {videos.filter(v => {
-                          const subCat = categories.find(c => c.id === v.categoryId);
-                          return subCat?.parentId === mainCat.id;
-                        }).length}
-                      </span>
-                    </Button>
+                    <div key={mainCat.id} className="flex items-center gap-1">
+                      <Button
+                        variant={currentVideoMainCategory === mainCat.id ? "default" : "ghost"}
+                        className="flex-1 justify-start"
+                        onClick={() => {
+                          setCurrentVideoMainCategory(mainCat.id);
+                          setExpandedSubcategories(new Set()); // 切换一级分类时清空展开状态
+                        }}
+                        data-testid={`button-main-category-${mainCat.id}`}
+                      >
+                        <FolderOpen className="h-4 w-4 mr-2" />
+                        {mainCat.name}
+                        <span className="ml-auto text-xs text-muted-foreground">
+                          {videos.filter(v => {
+                            const subCat = categories.find(c => c.id === v.categoryId);
+                            return subCat?.parentId === mainCat.id;
+                          }).length}
+                        </span>
+                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            data-testid={`button-main-category-menu-${mainCat.id}`}
+                          >
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            onClick={() => handleEditCategory(mainCat)}
+                            data-testid={`button-edit-main-category-${mainCat.id}`}
+                          >
+                            <Edit className="h-4 w-4 mr-2" />
+                            重命名
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => handleDeleteCategoryClick(mainCat)}
+                            className="text-destructive"
+                            data-testid={`button-delete-main-category-${mainCat.id}`}
+                          >
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            删除
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
                   ))}
                 </CardContent>
               </Card>
 
               {/* 右侧：二级分类和视频列表 */}
               <div className="md:col-span-3 space-y-3">
+                {/* 添加二级分类按钮 */}
+                <div className="flex justify-end">
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button size="sm" variant="outline" data-testid="button-add-subcategory">
+                        <Plus className="h-4 w-4 mr-1" />
+                        添加二级分类
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>添加二级分类到「{mainCategories.find(c => c.id === currentVideoMainCategory)?.name}」</DialogTitle>
+                      </DialogHeader>
+                      <Form {...categoryForm}>
+                        <form onSubmit={categoryForm.handleSubmit((data) => {
+                          // 添加二级分类时设置 parentId 为当前选中的一级分类
+                          createCategoryMutation.mutate({ ...data, parentId: currentVideoMainCategory });
+                        })} className="space-y-4">
+                          <FormField
+                            control={categoryForm.control}
+                            name="name"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>分类名称</FormLabel>
+                                <FormControl>
+                                  <Input placeholder="例如：劲爆、温柔、韩国" data-testid="input-subcategory-name" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <Button
+                            type="submit"
+                            className="w-full"
+                            disabled={createCategoryMutation.isPending}
+                            data-testid="button-submit-subcategory"
+                          >
+                            添加
+                          </Button>
+                        </form>
+                      </Form>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+
                 {currentSubcategories.length === 0 ? (
                   <Card>
                     <CardContent className="py-8 text-center text-muted-foreground">
-                      该一级分类下暂无二级分类
+                      该一级分类下暂无二级分类，点击上方按钮添加
                     </CardContent>
                   </Card>
                 ) : (
@@ -905,7 +1027,7 @@ export default function AdminDashboardPage() {
                     return (
                       <Card key={subcategory.id}>
                         <CardHeader className="pb-3">
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between gap-2">
                             <Button
                               variant="ghost"
                               className="flex-1 justify-start hover-elevate active-elevate-2 px-2"
@@ -922,14 +1044,44 @@ export default function AdminDashboardPage() {
                                 ({subcategoryVideos.length} 个视频)
                               </span>
                             </Button>
-                            <Button
-                              size="sm"
-                              onClick={() => handleAddVideoToSubcategory(subcategory.id)}
-                              data-testid={`button-add-video-to-${subcategory.id}`}
-                            >
-                              <Plus className="h-4 w-4 mr-1" />
-                              添加视频
-                            </Button>
+                            <div className="flex items-center gap-1">
+                              <Button
+                                size="sm"
+                                onClick={() => handleAddVideoToSubcategory(subcategory.id)}
+                                data-testid={`button-add-video-to-${subcategory.id}`}
+                              >
+                                <Plus className="h-4 w-4 mr-1" />
+                                添加视频
+                              </Button>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    data-testid={`button-subcategory-menu-${subcategory.id}`}
+                                  >
+                                    <MoreVertical className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem
+                                    onClick={() => handleEditCategory(subcategory)}
+                                    data-testid={`button-edit-subcategory-${subcategory.id}`}
+                                  >
+                                    <Edit className="h-4 w-4 mr-2" />
+                                    重命名
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => handleDeleteCategoryClick(subcategory)}
+                                    className="text-destructive"
+                                    data-testid={`button-delete-subcategory-${subcategory.id}`}
+                                  >
+                                    <Trash2 className="h-4 w-4 mr-2" />
+                                    删除
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
                           </div>
                         </CardHeader>
                         
