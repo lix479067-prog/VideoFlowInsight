@@ -84,13 +84,13 @@ export default function HomePage() {
 
   // 获取视频列表 - 支持分页
   const getVideosQueryKey = () => {
-    if (!selectedMainCategory) return ['/api/videos', 'page', currentPage];
+    if (!selectedMainCategory) return [`/api/videos?page=${currentPage}&limit=20`];
     if (selectedSubCategory === 'all') {
       // 获取主分类下的所有视频
-      return ['/api/videos', selectedMainCategory, 'page', currentPage];
+      return [`/api/videos/${selectedMainCategory}?page=${currentPage}&limit=20`];
     }
     // 获取子分类的视频
-    return ['/api/videos', selectedSubCategory, 'page', currentPage];
+    return [`/api/videos/${selectedSubCategory}?page=${currentPage}&limit=20`];
   };
 
   const { data: videoData, isLoading: isVideosLoading } = useQuery<PaginatedVideosResponse>({
@@ -120,9 +120,9 @@ export default function HomePage() {
       let nextPageKey;
       
       if (selectedSubCategory === 'all') {
-        nextPageKey = ['/api/videos', selectedMainCategory, 'page', nextPage];
+        nextPageKey = [`/api/videos/${selectedMainCategory}?page=${nextPage}&limit=20`];
       } else {
-        nextPageKey = ['/api/videos', selectedSubCategory, 'page', nextPage];
+        nextPageKey = [`/api/videos/${selectedSubCategory}?page=${nextPage}&limit=20`];
       }
       
       // 预取下一页数据（在空闲时）
