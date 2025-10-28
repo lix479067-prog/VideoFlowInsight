@@ -82,7 +82,6 @@ export default function HomePage() {
 
   const { data: videos = [], isLoading: isVideosLoading } = useQuery<Video[]>({
     queryKey: getVideosQueryKey(),
-    enabled: !!user && !!selectedMainCategory, // 只有登录后才加载视频
   });
 
   const { data: banners = [], isLoading: isBannersLoading } = useQuery<Banner[]>({
