@@ -15,6 +15,8 @@ import {
   FolderOpen,
   Bell,
   Settings,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -30,6 +32,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import {
   Table,
   TableBody,
@@ -69,6 +76,9 @@ export default function AdminDashboardPage() {
   const [deleteCategoryDialogOpen, setDeleteCategoryDialogOpen] = useState(false);
   const [deletingCategory, setDeletingCategory] = useState<Category | null>(null);
   const [deleteVideosChoice, setDeleteVideosChoice] = useState<'delete' | 'keep'>('keep');
+  const [currentVideoMainCategory, setCurrentVideoMainCategory] = useState<string>('');
+  const [expandedSubcategories, setExpandedSubcategories] = useState<Set<string>>(new Set());
+  const [selectedSubcategoryForVideo, setSelectedSubcategoryForVideo] = useState<string>('');
 
   const { data: videos = [] } = useQuery<Video[]>({
     queryKey: ['/api/admin/videos'],
@@ -506,8 +516,50 @@ export default function AdminDashboardPage() {
     deleteCategoryMutation.mutate({ id: deletingCategory.id, deleteVideos });
   };
 
-  // 获取当前选中一级分类下的二级分类
+  // 初始化选中第一个一级分类
+  useEffect(() => {
+    if (mainCategories.length > 0 && !currentVideoMainCategory) {
+      setCurrentVideoMainCategory(mainCategories[0].id);
+    }
+  }, [mainCategories, currentVideoMainCategory]);
+
+  // 获取当前选中一级分类下的二级分类（用于添加视频对话框）
   const subcategories = categories.filter(c => c.parentId === selectedMainCategoryId);
+  
+  // 获取当前视频管理页面选中一级分类下的二级分类
+  const currentSubcategories = categories.filter(c => c.parentId === currentVideoMainCategory);
+  
+  // 切换二级分类的展开/折叠状态
+  const toggleSubcategory = (subcategoryId: string) => {
+    const newExpanded = new Set(expandedSubcategories);
+    if (newExpanded.has(subcategoryId)) {
+      newExpanded.delete(subcategoryId);
+    } else {
+      newExpanded.add(subcategoryId);
+    }
+    setExpandedSubcategories(newExpanded);
+  };
+  
+  // 打开添加视频对话框（从二级分类触发）
+  const handleAddVideoToSubcategory = (subcategoryId: string) => {
+    setSelectedSubcategoryForVideo(subcategoryId);
+    const subcategory = categories.find(c => c.id === subcategoryId);
+    if (subcategory && subcategory.parentId) {
+      setSelectedMainCategoryId(subcategory.parentId);
+      videoForm.setValue('categoryId', subcategoryId);
+    }
+    setEditingVideo(null);
+    setShowNewSubcategoryInput(false);
+    setNewSubcategoryName('');
+    videoForm.reset({
+      title: '',
+      videoUrl: '',
+      thumbnailUrl: '',
+      categoryId: subcategoryId,
+      duration: '',
+    });
+    setVideoDialogOpen(true);
+  };
 
   const todayVisits = analyticsSummary?.todayVisits || 0;
   const weekVisits = analyticsSummary?.weekVisits || 0;
@@ -805,72 +857,131 @@ export default function AdminDashboardPage() {
               </Dialog>
             </div>
 
-            <Card>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>标题</TableHead>
-                    <TableHead>一级分类</TableHead>
-                    <TableHead>二级分类</TableHead>
-                    <TableHead>观看次数</TableHead>
-                    <TableHead className="text-right">操作</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {videos.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
-                        暂无视频，点击上方"添加视频"按钮开始添加
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    videos.map((video) => {
-                      const subCategory = categories.find(c => c.id === video.categoryId);
-                      const mainCategory = subCategory ? mainCategories.find(c => c.id === subCategory.parentId) : null;
-                      
-                      return (
-                        <TableRow key={video.id}>
-                          <TableCell className="font-medium max-w-xs truncate" title={video.title}>
-                            {video.title}
-                          </TableCell>
-                          <TableCell>
-                            <span className="inline-flex items-center px-2 py-1 rounded-md bg-primary/10 text-primary text-sm">
-                              {mainCategory?.name || '-'}
-                            </span>
-                          </TableCell>
-                          <TableCell>
-                            <span className="inline-flex items-center px-2 py-1 rounded-md bg-secondary text-secondary-foreground text-sm">
-                              {subCategory?.name || '-'}
-                            </span>
-                          </TableCell>
-                          <TableCell>{video.views}</TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex justify-end gap-2">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleEditVideo(video)}
-                                data-testid={`button-edit-${video.id}`}
-                              >
-                                <Edit className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => deleteVideoMutation.mutate(video.id)}
-                                data-testid={`button-delete-${video.id}`}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </Card>
+            {/* 左右布局：左侧一级分类列表，右侧二级分类和视频 */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              {/* 左侧：一级分类列表 */}
+              <Card className="md:col-span-1">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base">一级分类</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-1">
+                  {mainCategories.map((mainCat) => (
+                    <Button
+                      key={mainCat.id}
+                      variant={currentVideoMainCategory === mainCat.id ? "default" : "ghost"}
+                      className="w-full justify-start"
+                      onClick={() => setCurrentVideoMainCategory(mainCat.id)}
+                      data-testid={`button-main-category-${mainCat.id}`}
+                    >
+                      <FolderOpen className="h-4 w-4 mr-2" />
+                      {mainCat.name}
+                      <span className="ml-auto text-xs text-muted-foreground">
+                        {videos.filter(v => {
+                          const subCat = categories.find(c => c.id === v.categoryId);
+                          return subCat?.parentId === mainCat.id;
+                        }).length}
+                      </span>
+                    </Button>
+                  ))}
+                </CardContent>
+              </Card>
+
+              {/* 右侧：二级分类和视频列表 */}
+              <div className="md:col-span-3 space-y-3">
+                {currentSubcategories.length === 0 ? (
+                  <Card>
+                    <CardContent className="py-8 text-center text-muted-foreground">
+                      该一级分类下暂无二级分类
+                    </CardContent>
+                  </Card>
+                ) : (
+                  currentSubcategories.map((subcategory) => {
+                    const subcategoryVideos = videos.filter(v => v.categoryId === subcategory.id);
+                    const isExpanded = expandedSubcategories.has(subcategory.id);
+                    
+                    return (
+                      <Card key={subcategory.id}>
+                        <CardHeader className="pb-3">
+                          <div className="flex items-center justify-between">
+                            <Button
+                              variant="ghost"
+                              className="flex-1 justify-start hover-elevate active-elevate-2 px-2"
+                              onClick={() => toggleSubcategory(subcategory.id)}
+                              data-testid={`button-toggle-subcategory-${subcategory.id}`}
+                            >
+                              {isExpanded ? (
+                                <ChevronDown className="h-4 w-4 mr-2" />
+                              ) : (
+                                <ChevronRight className="h-4 w-4 mr-2" />
+                              )}
+                              <span className="font-semibold">{subcategory.name}</span>
+                              <span className="ml-2 text-sm text-muted-foreground">
+                                ({subcategoryVideos.length} 个视频)
+                              </span>
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => handleAddVideoToSubcategory(subcategory.id)}
+                              data-testid={`button-add-video-to-${subcategory.id}`}
+                            >
+                              <Plus className="h-4 w-4 mr-1" />
+                              添加视频
+                            </Button>
+                          </div>
+                        </CardHeader>
+                        
+                        {isExpanded && (
+                          <CardContent className="pt-0">
+                            {subcategoryVideos.length === 0 ? (
+                              <div className="text-center py-4 text-muted-foreground text-sm">
+                                该分类下暂无视频
+                              </div>
+                            ) : (
+                              <div className="space-y-2">
+                                {subcategoryVideos.map((video) => (
+                                  <div
+                                    key={video.id}
+                                    className="flex items-center justify-between p-3 rounded-md border hover-elevate active-elevate-2"
+                                    data-testid={`video-item-${video.id}`}
+                                  >
+                                    <div className="flex-1 min-w-0">
+                                      <h4 className="font-medium truncate" title={video.title}>
+                                        {video.title}
+                                      </h4>
+                                      <p className="text-sm text-muted-foreground">
+                                        观看: {video.views} 次
+                                      </p>
+                                    </div>
+                                    <div className="flex gap-2 ml-4">
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() => handleEditVideo(video)}
+                                        data-testid={`button-edit-${video.id}`}
+                                      >
+                                        <Edit className="h-4 w-4" />
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() => deleteVideoMutation.mutate(video.id)}
+                                        data-testid={`button-delete-${video.id}`}
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                      </Button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </CardContent>
+                        )}
+                      </Card>
+                    );
+                  })
+                )}
+              </div>
+            </div>
           </TabsContent>
 
           {/* Categories Tab */}
