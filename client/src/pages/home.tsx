@@ -11,12 +11,25 @@ import { LoginDialog } from '@/components/login-dialog';
 import { ThemeToggle } from '@/components/theme-toggle';
 import type { Category, Video, Banner, SiteSetting } from '@shared/schema';
 
+// 分页响应类型
+type PaginatedVideosResponse = {
+  videos: Video[];
+  hasMore: boolean;
+  total: number;
+  currentPage: number;
+};
+
 export default function HomePage() {
   const [, setLocation] = useLocation();
   const { user, logout, isAdmin, isLoading } = useAuth();
   const [loginDialogOpen, setLoginDialogOpen] = useState(false);
   const [selectedMainCategory, setSelectedMainCategory] = useState<string | null>(null);
   const [selectedSubCategory, setSelectedSubCategory] = useState<string>('all');
+  
+  // 分页状态
+  const [currentPage, setCurrentPage] = useState(1);
+  const [allLoadedVideos, setAllLoadedVideos] = useState<Video[]>([]);
+  const VIDEOS_PER_PAGE = 20;
 
   // 强制管理员跳转到后台
   useEffect(() => {
@@ -69,20 +82,36 @@ export default function HomePage() {
     enabled: !!selectedMainCategory,
   });
 
-  // 获取视频列表
+  // 获取视频列表 - 支持分页
   const getVideosQueryKey = () => {
-    if (!selectedMainCategory) return ['/api/videos'];
+    if (!selectedMainCategory) return ['/api/videos', 'page', currentPage];
     if (selectedSubCategory === 'all') {
       // 获取主分类下的所有视频
-      return ['/api/videos', selectedMainCategory];
+      return ['/api/videos', selectedMainCategory, 'page', currentPage];
     }
     // 获取子分类的视频
-    return ['/api/videos', selectedSubCategory];
+    return ['/api/videos', selectedSubCategory, 'page', currentPage];
   };
 
-  const { data: videos = [], isLoading: isVideosLoading } = useQuery<Video[]>({
+  const { data: videoData, isLoading: isVideosLoading } = useQuery<PaginatedVideosResponse>({
     queryKey: getVideosQueryKey(),
+    enabled: !!selectedMainCategory, // 只在有选中分类时加载
   });
+
+  // 当获取到新的视频数据时，累积到已加载列表
+  useEffect(() => {
+    if (videoData?.videos) {
+      if (currentPage === 1) {
+        // 第一页，直接设置
+        setAllLoadedVideos(videoData.videos);
+      } else {
+        // 后续页，追加到现有列表
+        setAllLoadedVideos(prev => [...prev, ...videoData.videos]);
+      }
+    }
+  }, [videoData, currentPage]);
+
+  const hasMore = videoData?.hasMore || false;
 
   const { data: banners = [], isLoading: isBannersLoading } = useQuery<Banner[]>({
     queryKey: ['/api/banners/active'],
@@ -135,6 +164,19 @@ export default function HomePage() {
   const handleMainCategoryChange = (categoryId: string) => {
     setSelectedMainCategory(categoryId);
     setSelectedSubCategory('all'); // 重置子分类为"全部"
+    setCurrentPage(1); // 重置页码
+    setAllLoadedVideos([]); // 清空已加载视频
+  };
+
+  const handleSubCategoryChange = (subCategoryId: string) => {
+    setSelectedSubCategory(subCategoryId);
+    setCurrentPage(1); // 重置页码
+    setAllLoadedVideos([]); // 清空已加载视频
+  };
+
+  // 加载更多
+  const handleLoadMore = () => {
+    setCurrentPage(prev => prev + 1);
   };
 
   const currentMainCategory = mainCategories.find(c => c.id === selectedMainCategory);
@@ -252,7 +294,7 @@ export default function HomePage() {
           <Button
             variant={selectedSubCategory === 'all' ? 'default' : 'outline'}
             size="sm"
-            onClick={() => setSelectedSubCategory('all')}
+            onClick={() => handleSubCategoryChange('all')}
             data-testid="subcategory-all"
             className="shrink-0 text-base font-semibold tracking-wide"
           >
@@ -263,7 +305,7 @@ export default function HomePage() {
               key={category.id}
               variant={selectedSubCategory === category.id ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setSelectedSubCategory(category.id)}
+              onClick={() => handleSubCategoryChange(category.id)}
               data-testid={`subcategory-${category.slug}`}
               className="shrink-0 text-base font-semibold tracking-wide"
             >
@@ -275,13 +317,13 @@ export default function HomePage() {
 
       {/* Video Grid */}
       <div className="px-2 pb-4">
-        {videos.length === 0 ? (
+        {allLoadedVideos.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground">
             <p>暂无视频</p>
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 md:gap-3">
-            {videos.map((video) => (
+            {allLoadedVideos.map((video: Video) => (
               <Card
                 key={video.id}
                 className="overflow-hidden cursor-pointer hover-elevate active-elevate-2 transition-transform duration-200"
