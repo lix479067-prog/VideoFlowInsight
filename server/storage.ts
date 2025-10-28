@@ -157,9 +157,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createCategory(insertCategory: InsertCategory): Promise<Category> {
+    // 自动生成 slug（如果没有提供）
+    const slug = insertCategory.slug || 
+      insertCategory.name
+        .toLowerCase()
+        .replace(/\s+/g, '-')
+        .replace(/[^\w\u4e00-\u9fa5-]/g, '') // 保留中文、英文、数字、连字符
+        .replace(/-+/g, '-') // 多个连字符合并为一个
+        .replace(/^-|-$/g, ''); // 删除首尾连字符
+    
     const [category] = await db
       .insert(categories)
-      .values(insertCategory)
+      .values({
+        ...insertCategory,
+        slug: slug || 'category', // 如果生成的 slug 为空，使用默认值
+      })
       .returning();
     
     // 清除分类相关缓存
@@ -173,9 +185,21 @@ export class DatabaseStorage implements IStorage {
     if (!trimmedName) {
       throw new Error('分类名称不能为空');
     }
+    
+    // 自动更新 slug
+    const slug = trimmedName
+      .toLowerCase()
+      .replace(/\s+/g, '-')
+      .replace(/[^\w\u4e00-\u9fa5-]/g, '')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+    
     const [updated] = await db
       .update(categories)
-      .set({ name: trimmedName })
+      .set({ 
+        name: trimmedName,
+        slug: slug || 'category',
+      })
       .where(eq(categories.id, id))
       .returning();
     
