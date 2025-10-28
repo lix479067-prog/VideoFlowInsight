@@ -870,7 +870,10 @@ export default function AdminDashboardPage() {
                       key={mainCat.id}
                       variant={currentVideoMainCategory === mainCat.id ? "default" : "ghost"}
                       className="w-full justify-start"
-                      onClick={() => setCurrentVideoMainCategory(mainCat.id)}
+                      onClick={() => {
+                        setCurrentVideoMainCategory(mainCat.id);
+                        setExpandedSubcategories(new Set()); // 切换一级分类时清空展开状态
+                      }}
                       data-testid={`button-main-category-${mainCat.id}`}
                     >
                       <FolderOpen className="h-4 w-4 mr-2" />
