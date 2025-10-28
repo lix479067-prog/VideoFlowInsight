@@ -113,6 +113,29 @@ export default function HomePage() {
 
   const hasMore = videoData?.hasMore || false;
 
+  // 智能预加载：当有下一页时，预取下一页数据
+  useEffect(() => {
+    if (hasMore && selectedMainCategory) {
+      const nextPage = currentPage + 1;
+      let nextPageKey;
+      
+      if (selectedSubCategory === 'all') {
+        nextPageKey = ['/api/videos', selectedMainCategory, 'page', nextPage];
+      } else {
+        nextPageKey = ['/api/videos', selectedSubCategory, 'page', nextPage];
+      }
+      
+      // 预取下一页数据（在空闲时）
+      const prefetchTimer = setTimeout(() => {
+        queryClient.prefetchQuery({
+          queryKey: nextPageKey,
+        });
+      }, 1000); // 1秒后预取，避免立即占用带宽
+      
+      return () => clearTimeout(prefetchTimer);
+    }
+  }, [hasMore, currentPage, selectedMainCategory, selectedSubCategory]);
+
   const { data: banners = [], isLoading: isBannersLoading } = useQuery<Banner[]>({
     queryKey: ['/api/banners/active'],
   });
