@@ -393,7 +393,7 @@ export default function HomePage() {
               data-testid="button-load-more"
               className="min-w-[200px]"
             >
-              {isVideosLoading ? "加载中..." : `加载更多 (${allLoadedVideos.length}/${videoData?.total || 0})`}
+              {isVideosLoading ? "加载中..." : "加载更多"}
             </Button>
           </div>
         )}
@@ -401,7 +401,7 @@ export default function HomePage() {
         {/* All Videos Loaded Message */}
         {allLoadedVideos.length > 0 && !hasMore && (
           <div className="text-center py-6 text-muted-foreground">
-            <p>已加载全部 {allLoadedVideos.length} 个视频</p>
+            <p>没有更多视频了</p>
           </div>
         )}
       </div>
