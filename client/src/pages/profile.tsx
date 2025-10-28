@@ -80,6 +80,15 @@ export default function ProfilePage() {
           >
             退出登录
           </Button>
+          
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => setLocation('/')}
+            data-testid="button-continue-watching"
+          >
+            继续观影
+          </Button>
         </div>
       </div>
     </div>
