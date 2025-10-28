@@ -208,19 +208,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get videos (optionally filtered by category)
+  // Get videos (optionally filtered by category) - 支持分页
   app.get("/api/videos/:categoryId?", async (req: Request, res: Response) => {
     try {
       const { categoryId } = req.params;
-      let videos;
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 20;
       
+      let result;
       if (categoryId && categoryId !== 'all') {
-        videos = await storage.getVideos(categoryId);
+        result = await storage.getVideos(categoryId, page, limit);
       } else {
-        videos = await storage.getVideos();
+        result = await storage.getVideos(undefined, page, limit);
       }
       
-      res.json(videos);
+      res.json(result);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
@@ -259,11 +261,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ===== Admin Routes =====
   // Protected with authentication and admin authorization middleware
 
-  // Videos Management
+  // Videos Management - 管理后台返回所有视频（不分页，便于管理）
   app.get("/api/admin/videos", requireAuth, requireAdmin, async (req: Request, res: Response) => {
     try {
-      const videos = await storage.getVideos();
-      res.json(videos);
+      // 管理后台一次性获取所有视频（使用大limit）
+      const result = await storage.getVideos(undefined, 1, 10000);
+      res.json(result.videos);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
