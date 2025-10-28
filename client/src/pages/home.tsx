@@ -359,6 +359,28 @@ export default function HomePage() {
             ))}
           </div>
         )}
+        
+        {/* Load More Button */}
+        {allLoadedVideos.length > 0 && hasMore && (
+          <div className="flex justify-center py-6">
+            <Button
+              onClick={handleLoadMore}
+              disabled={isVideosLoading}
+              size="lg"
+              data-testid="button-load-more"
+              className="min-w-[200px]"
+            >
+              {isVideosLoading ? "加载中..." : `加载更多 (${allLoadedVideos.length}/${videoData?.total || 0})`}
+            </Button>
+          </div>
+        )}
+        
+        {/* All Videos Loaded Message */}
+        {allLoadedVideos.length > 0 && !hasMore && (
+          <div className="text-center py-6 text-muted-foreground">
+            <p>已加载全部 {allLoadedVideos.length} 个视频</p>
+          </div>
+        )}
       </div>
 
       {/* Bottom Navigation */}
