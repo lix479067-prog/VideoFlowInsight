@@ -43,7 +43,12 @@ export interface IStorage {
   deleteCategory(id: string, deleteVideos: boolean): Promise<void>;
 
   // Videos
-  getVideos(categoryId?: string): Promise<Video[]>;
+  getVideos(categoryId?: string, page?: number, limit?: number): Promise<{
+    videos: Video[];
+    hasMore: boolean;
+    total: number;
+    currentPage: number;
+  }>;
   getVideo(id: string): Promise<Video | undefined>;
   createVideo(video: InsertVideo): Promise<Video>;
   updateVideo(id: string, video: Partial<InsertVideo>): Promise<Video>;
@@ -337,13 +342,24 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  // Videos
-  async getVideos(categoryId?: string): Promise<Video[]> {
-    const cacheKey = categoryId ? CacheKeys.videosByCategory(categoryId) : CacheKeys.allVideos();
-    const cached = CacheService.get<Video[]>(cacheKey);
+  // Videos - 支持分页
+  async getVideos(categoryId?: string, page: number = 1, limit: number = 20): Promise<{
+    videos: Video[];
+    hasMore: boolean;
+    total: number;
+    currentPage: number;
+  }> {
+    const offset = (page - 1) * limit;
+    const cacheKey = categoryId 
+      ? `videos:category:${categoryId}:page:${page}:limit:${limit}`
+      : `videos:all:page:${page}:limit:${limit}`;
+    
+    const cached = CacheService.get<{ videos: Video[]; hasMore: boolean; total: number; currentPage: number }>(cacheKey);
     if (cached) return cached;
 
-    let result: Video[];
+    let videosQuery;
+    let totalQuery;
+    
     if (categoryId) {
       // Check if this is a main category (has children)
       const subCategories = await this.getSubCategories(categoryId);
@@ -351,22 +367,60 @@ export class DatabaseStorage implements IStorage {
       if (subCategories.length > 0) {
         // This is a main category, get videos from all sub-categories
         const subCategoryIds = subCategories.map(c => c.id);
-        result = await db
+        videosQuery = db
           .select()
           .from(videos)
           .where(inArray(videos.categoryId, subCategoryIds))
-          .orderBy(desc(videos.createdAt));
+          .orderBy(desc(videos.createdAt))
+          .limit(limit)
+          .offset(offset);
+        
+        totalQuery = db
+          .select({ count: sql<number>`count(*)` })
+          .from(videos)
+          .where(inArray(videos.categoryId, subCategoryIds));
       } else {
         // This is a sub-category, get videos directly
-        result = await db
+        videosQuery = db
           .select()
           .from(videos)
           .where(eq(videos.categoryId, categoryId))
-          .orderBy(desc(videos.createdAt));
+          .orderBy(desc(videos.createdAt))
+          .limit(limit)
+          .offset(offset);
+        
+        totalQuery = db
+          .select({ count: sql<number>`count(*)` })
+          .from(videos)
+          .where(eq(videos.categoryId, categoryId));
       }
     } else {
-      result = await db.select().from(videos).orderBy(desc(videos.createdAt));
+      videosQuery = db
+        .select()
+        .from(videos)
+        .orderBy(desc(videos.createdAt))
+        .limit(limit)
+        .offset(offset);
+      
+      totalQuery = db
+        .select({ count: sql<number>`count(*)` })
+        .from(videos);
     }
+    
+    const [videosResult, totalResult] = await Promise.all([
+      videosQuery,
+      totalQuery
+    ]);
+    
+    const total = Number(totalResult[0]?.count || 0);
+    const hasMore = offset + videosResult.length < total;
+    
+    const result = {
+      videos: videosResult,
+      hasMore,
+      total,
+      currentPage: page,
+    };
     
     CacheService.set(cacheKey, result);
     return result;
